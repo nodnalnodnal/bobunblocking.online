@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unit converter - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.cv { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .8rem; align-items: end; }
+@media (max-width: 640px) { .cv { grid-template-columns: minmax(0, 1fr); } }
+.cv input { width: 100%; font: 1.3rem var(--mono); }
+.cv select { width: 100%; margin-top: .4rem; }
+#all { margin-top: 1.2rem; }
+#all div { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+#all b { font-family: var(--mono); font-weight: 500; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>unit converter</h1></div>
+  <p class="muted" style="margin-top:-.6rem">length, weight, temperature, speed, data, time and more</p>
+
+<div class="tabs" id="cats" style="margin-bottom:1rem"></div>
+<div class="card">
+  <div class="cv">
+    <div><input type="number" id="a" value="1" step="any"><select id="ua"></select></div>
+    <button class="btn" id="swap" title="swap">&#8646;</button>
+    <div><input type="number" id="b" step="any"><select id="ub"></select></div>
+  </div>
+  <div id="all"></div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+// each unit is [name, how many base units it is]. temperature is special
+const U = {
+  length: { m: 1, km: 1000, cm: .01, mm: .001, mile: 1609.344, yard: .9144, foot: .3048, inch: .0254, 'nautical mile': 1852, 'light year': 9.4607e15 },
+  weight: { kg: 1, g: .001, mg: 1e-6, 'metric ton': 1000, pound: .45359237, ounce: .028349523125, stone: 6.35029318, 'us ton': 907.18474 },
+  temperature: { celsius: 'c', fahrenheit: 'f', kelvin: 'k' },
+  speed: { 'm/s': 1, 'km/h': 1 / 3.6, mph: .44704, knot: .514444, 'ft/s': .3048, mach: 343 },
+  volume: { liter: 1, ml: .001, gallon: 3.785411784, quart: .946352946, pint: .473176473, cup: .2365882365, 'fl oz': .0295735295625, tablespoon: .01478676478125, teaspoon: .00492892159375, 'cubic meter': 1000 },
+  area: { 'sq m': 1, 'sq km': 1e6, 'sq ft': .09290304, 'sq in': .00064516, acre: 4046.8564224, hectare: 1e4, 'sq mile': 2589988.110336 },
+  data: { byte: 1, bit: .125, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1048576, gib: 1073741824 },
+  time: { second: 1, millisecond: .001, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2629746, year: 31556952, decade: 315569520 },
+};
+const toC = (v, u) => u === 'c' ? v : u === 'f' ? (v - 32) * 5 / 9 : v - 273.15;
+const fromC = (v, u) => u === 'c' ? v : u === 'f' ? v * 9 / 5 + 32 : v + 273.15;
+let cat = BOB.store.get('bobConvCat', 'length');
+const conv = (v, a, b) => cat === 'temperature' ? fromC(toC(v, U.temperature[a]), U.temperature[b]) : v * U[cat][a] / U[cat][b];
+const fmt = v => !isFinite(v) ? '' : Math.abs(v) >= 1e12 || (v !== 0 && Math.abs(v) < 1e-6) ? v.toExponential(6) : String(+v.toPrecision(10));
+$('cats').innerHTML = Object.keys(U).map(c => `<button data-c="${c}">${c}</button>`).join('');
+function setCat(c) {
+  cat = c; BOB.store.set('bobConvCat', c);
+  [...$('cats').children].forEach(x => x.classList.toggle('on', x.dataset.c === c));
+  const opts = Object.keys(U[c]).map(u => `<option>${u}</option>`).join('');
+  $('ua').innerHTML = opts; $('ub').innerHTML = opts; $('ub').selectedIndex = 1; calc();
+}
+function calc(rev) {
+  if (rev) { $('a').value = fmt(conv(+$('b').value, $('ub').value, $('ua').value)); }
+  else $('b').value = fmt(conv(+$('a').value, $('ua').value, $('ub').value));
+  const v = +$('a').value, a = $('ua').value;
+  $('all').innerHTML = Object.keys(U[cat]).filter(u => u !== a).map(u => `<div><span>${u}</span><b>${fmt(conv(v, a, u))}</b></div>`).join('');
+}
+$('cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b) setCat(b.dataset.c); };
+$('a').oninput = () => calc(); $('ua').onchange = () => calc(); $('ub').onchange = () => calc();
+$('b').oninput = () => calc(true);
+$('swap').onclick = () => { const t = $('ua').value; $('ua').value = $('ub').value; $('ub').value = t; calc(); };
+setCat(U[cat] ? cat : 'length');
+</script>
+</body>
+</html>

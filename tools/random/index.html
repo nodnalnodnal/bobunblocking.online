@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>random - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .8rem; }
+.res { font: 700 2.4rem var(--mono); text-align: center; min-height: 3.4rem; color: var(--accent); margin: .5rem 0; word-break: break-all; }
+#wheel { width: 100%; max-width: 300px; aspect-ratio: 1; display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>random</h1></div>
+  <p class="muted" style="margin-top:-.6rem">coin flip, dice, spin the wheel, team picker, random numbers, passwords</p>
+
+<div class="grid2">
+  <div class="card"><h2>coin flip</h2><div class="res" id="coinR">?</div><div class="row" style="justify-content:center"><button class="btn go" id="coin">flip</button><span class="small muted" id="coinS"></span></div></div>
+  <div class="card"><h2>dice</h2><div class="res" id="diceR">?</div><div class="row" style="justify-content:center"><select id="diceN"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><select id="diceS"><option value="4">d4</option><option value="6" selected>d6</option><option value="8">d8</option><option value="10">d10</option><option value="12">d12</option><option value="20">d20</option><option value="100">d100</option></select><button class="btn go" id="dice">roll</button></div></div>
+  <div class="card"><h2>random number</h2><div class="res" id="numR">?</div><div class="row" style="justify-content:center"><input type="number" id="nMin" value="1" style="width:90px"> to <input type="number" id="nMax" value="100" style="width:90px"><button class="btn go" id="num">go</button></div></div>
+  <div class="card"><h2>password</h2><div class="out" id="pwR"></div><div class="row" style="margin-top:.6rem"><input type="range" id="pwL" min="8" max="64" value="20"><span class="mono" id="pwLV">20</span><label class="small row" style="gap:.3rem"><input type="checkbox" id="pwSym" checked>symbols</label><button class="btn go sm" id="pw">new</button><button class="btn sm" id="pwC">copy</button></div></div>
+  <div class="card"><h2>spin the wheel</h2><canvas id="wheel" width="600" height="600"></canvas><div class="res" id="wheelR" style="font-size:1.4rem;min-height:2rem"></div><textarea id="wheelI" rows="3">pizza
+tacos
+burgers
+sushi</textarea><div class="row" style="margin-top:.5rem;justify-content:center"><button class="btn go" id="spin">spin</button></div></div>
+  <div class="card"><h2>team picker</h2><textarea id="teamI" rows="6" placeholder="one name per line">alex
+bri
+chris
+dee
+eli
+fay</textarea><div class="row" style="margin:.5rem 0"><span class="small">teams</span><input type="number" id="teamN" value="2" min="2" max="20" style="width:80px"><button class="btn go" id="team">make teams</button></div><div class="out" id="teamR" style="font-family:var(--font)"></div></div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+let heads = 0, tails = 0;
+$('coin').onclick = () => { $('coinR').textContent = '...'; setTimeout(() => { const h = rnd(2) === 0; h ? heads++ : tails++; $('coinR').textContent = h ? 'heads' : 'tails'; $('coinS').textContent = `${heads} heads, ${tails} tails`; }, 300); };
+$('dice').onclick = () => { const n = +$('diceN').value, s = +$('diceS').value, r = Array.from({ length: n }, () => rnd(s) + 1); $('diceR').textContent = r.join(' ') + (n > 1 ? ' = ' + r.reduce((a, b) => a + b) : ''); };
+$('num').onclick = () => { let a = Math.ceil(+$('nMin').value), b = Math.floor(+$('nMax').value); if (a > b) [a, b] = [b, a]; $('numR').textContent = a + rnd(b - a + 1); };
+function pw() { const L = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789' + ($('pwSym').checked ? '!@#$%^&*-_=+?' : ''); $('pwR').textContent = Array.from({ length: +$('pwL').value }, () => L[rnd(L.length)]).join(''); }
+$('pwL').oninput = () => { $('pwLV').textContent = $('pwL').value; pw(); }; $('pwSym').onchange = pw; $('pw').onclick = pw;
+$('pwC').onclick = () => navigator.clipboard.writeText($('pwR').textContent).then(() => BOB.toast('copied'));
+pw();
+// wheel
+const wc = $('wheel').getContext('2d'), COLS = ['#3ddc97', '#4cc2ff', '#ff7ac6', '#ffc857', '#b388ff', '#ff7a45', '#7bd389', '#f25f5c'];
+let ang = 0, spinning = false;
+const items = () => $('wheelI').value.split('\n').map(s => s.trim()).filter(Boolean);
+function drawWheel() {
+  const it = items(), n = Math.max(1, it.length), R = 290; wc.clearRect(0, 0, 600, 600); wc.save(); wc.translate(300, 300);
+  it.forEach((t, i) => { const a0 = ang + i * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n; wc.beginPath(); wc.moveTo(0, 0); wc.arc(0, 0, R, a0, a1); wc.fillStyle = COLS[i % COLS.length]; wc.fill();
+    wc.save(); wc.rotate((a0 + a1) / 2); wc.fillStyle = '#062417'; wc.font = 'bold 26px Helvetica, Arial'; wc.textAlign = 'right'; wc.fillText(t.slice(0, 18), R - 18, 9); wc.restore(); });
+  wc.restore(); wc.fillStyle = '#fff'; wc.beginPath(); wc.moveTo(560, 300); wc.lineTo(598, 282); wc.lineTo(598, 318); wc.fill();
+}
+$('wheelI').oninput = drawWheel;
+$('spin').onclick = () => {
+  if (spinning || !items().length) return; spinning = true; $('wheelR').textContent = '';
+  const start = ang, total = 8 * Math.PI + rnd(1000) / 1000 * 2 * Math.PI, t0 = performance.now(), dur = 4200;
+  const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4); ang = start + total * e; drawWheel();
+    if (p < 1) return requestAnimationFrame(step); spinning = false; const it = items(), n = it.length, a = ((-ang) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); $('wheelR').textContent = it[Math.floor(a / (2 * Math.PI / n)) % n]; };
+  requestAnimationFrame(step);
+};
+drawWheel();
+// teams
+$('team').onclick = () => {
+  const names = $('teamI').value.split('\n').map(s => s.trim()).filter(Boolean), n = Math.max(2, +$('teamN').value || 2);
+  for (let i = names.length - 1; i > 0; i--) { const j = rnd(i + 1); [names[i], names[j]] = [names[j], names[i]]; }
+  const teams = Array.from({ length: n }, () => []); names.forEach((x, i) => teams[i % n].push(x));
+  $('teamR').innerHTML = teams.map((t, i) => `<b>team ${i + 1}</b>: ${BOB.esc(t.join(', ') || 'nobody')}`).join('<br>');
+};
+</script>
+</body>
+</html>

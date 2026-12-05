@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>graphing calculator - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.g { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 760px) { .g { grid-template-columns: minmax(0, 1fr); } }
+#c { width: 100%; height: min(70vh, 620px); background: #0b0e0d; border: 1px solid var(--border); border-radius: 10px; cursor: grab; touch-action: none; display: block; }
+.fn { display: flex; align-items: center; gap: .4rem; margin-bottom: .4rem; }
+.fn i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.fn input { flex: 1; min-width: 0; font-family: var(--mono); padding: .4rem .6rem; }
+.fn input.bad { border-color: var(--bad); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>graphing calculator</h1></div>
+  <p class="muted" style="margin-top:-.6rem">plot y = anything. drag to move, scroll to zoom, up to 6 lines</p>
+
+<div class="g">
+  <div class="card">
+    <div id="fns"></div>
+    <p class="small muted" style="margin:.6rem 0">use x. works with ^ sin cos tan sqrt abs ln log pi e. examples: <code>x^2-3</code> <code>sin(x)*x</code> <code>abs(x)</code></p>
+    <div class="row"><button class="btn sm" id="reset">reset view</button><span class="small muted" id="pt"></span></div>
+  </div>
+  <canvas id="c"></canvas>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id), cv = $('c'), cx = cv.getContext('2d');
+const COLORS = ['#3ddc97', '#4cc2ff', '#ff7ac6', '#ffc857', '#b388ff', '#ff7a45'];
+let fns = BOB.store.get('bobGraph', ['x^2', 'sin(x)*3', '', '', '', '']), view = { x: 0, y: 0, s: 40 }, compiled = [];
+$('fns').innerHTML = fns.map((f, i) => `<div class="fn"><i style="background:${COLORS[i]}"></i><span class="mono small">y=</span><input type="text" data-i="${i}" value="${BOB.esc(f)}" spellcheck="false"></div>`).join('');
+function compile(s) {
+  if (!s.trim()) return null;
+  let x = s.replace(/\s+/g, '').toLowerCase();
+  if (/[^0-9a-z.+\-*/^(),]/.test(x)) throw 0;
+  x = x.replace(/\^/g, '**').replace(/(\d)(x|\(|pi|e\b|[a-z])/g, '$1*$2').replace(/\)(\d|x|\()/g, ')*$1').replace(/x(\d|\()/g, 'x*$1');
+  if (!/^(?:sin|cos|tan|asin|acos|atan|sqrt|abs|ln|log|floor|ceil|round|pi|e|x|[0-9.+\-*/(),])+$/.test(x.replace(/\*\*/g, '*'))) throw 0;
+  const f = Function('x', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sqrt', 'abs', 'ln', 'log', 'floor', 'ceil', 'round', 'pi', 'e', '"use strict";return (' + x + ')');
+  const g = v => f(v, Math.sin, Math.cos, Math.tan, Math.asin, Math.acos, Math.atan, Math.sqrt, Math.abs, Math.log, Math.log10, Math.floor, Math.ceil, Math.round, Math.PI, Math.E);
+  g(1); return g;
+}
+function recompile() {
+  compiled = fns.map((f, i) => { const el = document.querySelector(`[data-i="${i}"]`); try { const c = compile(f); el.classList.remove('bad'); return c; } catch (e) { el.classList.add('bad'); return null; } });
+  BOB.store.set('bobGraph', fns); draw();
+}
+function step(s) { const r = 80 / s, p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 5, 10].map(m => m * p).find(v => v >= r); }
+function draw() {
+  const d = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+  const X = v => W / 2 + (v - view.x) * view.s, Y = v => H / 2 - (v - view.y) * view.s;
+  const x0 = view.x - W / 2 / view.s, x1 = view.x + W / 2 / view.s, y0 = view.y - H / 2 / view.s, y1 = view.y + H / 2 / view.s, st = step(view.s);
+  cx.clearRect(0, 0, W, H); cx.lineWidth = 1; cx.font = '11px ui-monospace, monospace'; cx.fillStyle = '#ffffff55';
+  for (let v = Math.ceil(x0 / st) * st; v <= x1; v += st) { cx.strokeStyle = Math.abs(v) < st / 2 ? '#ffffff88' : '#ffffff12'; cx.beginPath(); cx.moveTo(X(v), 0); cx.lineTo(X(v), H); cx.stroke(); if (Math.abs(v) > st / 2) cx.fillText(+v.toFixed(6), X(v) + 3, Math.min(H - 4, Math.max(12, Y(0) + 12))); }
+  for (let v = Math.ceil(y0 / st) * st; v <= y1; v += st) { cx.strokeStyle = Math.abs(v) < st / 2 ? '#ffffff88' : '#ffffff12'; cx.beginPath(); cx.moveTo(0, Y(v)); cx.lineTo(W, Y(v)); cx.stroke(); if (Math.abs(v) > st / 2) cx.fillText(+v.toFixed(6), Math.min(W - 40, Math.max(3, X(0) + 4)), Y(v) - 3); }
+  cx.lineWidth = 2.2;
+  compiled.forEach((f, i) => {
+    if (!f) return; cx.strokeStyle = COLORS[i]; cx.beginPath(); let pen = false, last = null;
+    for (let px = 0; px <= W; px += 1) {
+      const xv = x0 + px / view.s; let yv; try { yv = f(xv); } catch (e) { yv = NaN; }
+      const py = Y(yv);
+      if (!isFinite(yv) || (last !== null && Math.abs(py - last) > H * 2)) { pen = false; last = null; continue; }
+      pen ? cx.lineTo(px, py) : cx.moveTo(px, py); pen = true; last = py;
+    }
+    cx.stroke();
+  });
+}
+$('fns').oninput = e => { const i = e.target.dataset.i; if (i === undefined) return; fns[i] = e.target.value; recompile(); };
+let drag = null;
+cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; };
+cv.onpointermove = e => {
+  const r = cv.getBoundingClientRect(), xv = view.x + (e.clientX - r.left - r.width / 2) / view.s, yv = view.y - (e.clientY - r.top - r.height / 2) / view.s;
+  $('pt').textContent = `x ${xv.toFixed(2)}, y ${yv.toFixed(2)}`;
+  if (!drag) return; view.x = drag.vx - (e.clientX - drag.x) / view.s; view.y = drag.vy + (e.clientY - drag.y) / view.s; draw();
+};
+cv.onpointerup = () => { drag = null; cv.style.cursor = 'grab'; };
+cv.onwheel = e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15; view.s = Math.min(5000, Math.max(.5, view.s * k)); draw(); };
+$('reset').onclick = () => { view = { x: 0, y: 0, s: 40 }; draw(); };
+addEventListener('resize', draw);
+recompile();
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>notes - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.notes { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; min-height: 60vh; }
+@media (max-width: 700px) { .notes { grid-template-columns: minmax(0, 1fr); } }
+.list { display: flex; flex-direction: column; gap: .3rem; }
+.list button { all: unset; cursor: pointer; padding: .5rem .7rem; border-radius: 8px; border: 1px solid transparent; }
+.list button:hover { background: var(--hover); }
+.list button.on { border-color: var(--accent); background: #ffffff08; }
+.list b { display: block; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list span { font-size: .75rem; color: var(--muted); }
+#body { min-height: 60vh; font-size: 1rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>notes</h1></div>
+  <p class="muted" style="margin-top:-.6rem">notes that save as you type. stays in this browser, works offline</p>
+
+<div class="notes">
+  <div><div class="row" style="margin-bottom:.6rem"><button class="btn go sm" id="new">new note</button><input type="search" id="q" placeholder="search" style="flex:1;min-width:0;padding:.3rem .6rem" data-search></div><div class="list" id="list"></div></div>
+  <div><textarea id="body" placeholder="type anything. first line is the title"></textarea>
+  <div class="row small muted" style="justify-content:space-between;margin-top:.4rem"><span id="count"></span><span class="row"><button class="btn sm" id="dl">download .txt</button><button class="btn sm" id="del">delete</button></span></div></div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+let notes = BOB.store.get('bobNotes', []), cur = BOB.store.get('bobNoteCur', null);
+if (!notes.length) notes = [{ id: Date.now(), t: Date.now(), body: 'welcome to notes\n\neverything saves by itself. ctrl+s does nothing because you dont need it.' }];
+if (!notes.find(n => n.id === cur)) cur = notes[0].id;
+const save = () => { BOB.store.set('bobNotes', notes); BOB.store.set('bobNoteCur', cur); };
+const note = () => notes.find(n => n.id === cur);
+const title = n => (n.body.split('\n').find(l => l.trim()) || 'empty note').slice(0, 60);
+function list() {
+  const q = $('q').value.toLowerCase();
+  $('list').innerHTML = notes.filter(n => !q || n.body.toLowerCase().includes(q)).sort((a, b) => b.t - a.t).map(n => `<button class="${n.id === cur ? 'on' : ''}" data-id="${n.id}"><b>${BOB.esc(title(n))}</b><span>${new Date(n.t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).toLowerCase()}</span></button>`).join('');
+}
+function load() { $('body').value = note().body; stats(); list(); }
+function stats() { const b = $('body').value; $('count').textContent = `${(b.match(/\S+/g) || []).length} words · ${b.length} characters`; }
+$('body').oninput = () => { const n = note(); n.body = $('body').value; n.t = Date.now(); save(); stats(); list(); };
+$('list').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; cur = +b.dataset.id; save(); load(); };
+$('new').onclick = () => { const n = { id: Date.now(), t: Date.now(), body: '' }; notes.push(n); cur = n.id; save(); load(); $('body').focus(); };
+$('del').onclick = () => { if (!confirm('delete this note?')) return; notes = notes.filter(n => n.id !== cur); if (!notes.length) notes = [{ id: Date.now(), t: Date.now(), body: '' }]; cur = notes[0].id; save(); load(); };
+$('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([note().body], { type: 'text/plain' })); a.download = title(note()).replace(/[^\w -]/g, '').trim().slice(0, 40) + '.txt'; a.click(); };
+$('q').oninput = list;
+save(); load();
+</script>
+</body>
+</html>

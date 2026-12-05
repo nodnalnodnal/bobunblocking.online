@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tools - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .7rem; margin-bottom: 1.6rem; }
+.tl { color: var(--fg); display: block; }
+.tl:hover { text-decoration: none; }
+.tl .card { height: 100%; transition: border-color .2s, transform .2s; display: flex; gap: .8rem; align-items: flex-start; }
+.tl:hover .card { border-color: var(--accent); transform: translateY(-2px); }
+.tl i { font: 700 1.1rem var(--mono); color: var(--accent); width: 2.2rem; height: 2.2rem; border-radius: 8px; background: var(--hover); display: grid; place-items: center; flex: none; font-style: normal; }
+.tl b { display: block; }
+.tl p { color: var(--muted); font-size: .85rem; margin: .15rem 0 0; line-height: 1.4; }
+.grp { color: var(--muted); font-weight: 600; font-size: .95rem; margin: 0 0 .6rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>tools</h1>
+  <p class="muted">stuff that isnt games. everything saves in your browser and works offline.</p>
+  <input type="search" id="q" placeholder="search tools... (press /)" data-search style="width:100%;margin-bottom:1.2rem" autocomplete="off">
+  <div id="out"></div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const GROUPS = [
+  ['for school', [
+    ['calc', 'calculator', 'scientific, with history', '='],
+    ['graph', 'graphing calculator', 'plot up to 6 functions', 'f(x)'],
+    ['grades', 'grade calculator', 'weighted grades, final exam, gpa', 'a+'],
+    ['cite', 'citation maker', 'mla 9 and apa 7, keeps your list', '""'],
+    ['flashcards', 'flashcards', 'flip or quiz yourself', '[]'],
+    ['notes', 'notes', 'saves as you type', '#'],
+    ['convert', 'unit converter', 'length, weight, temp and more', '&harr;'],
+    ['text', 'text tools', 'case, word count, morse, base64', 'Aa'],
+    ['typing', 'typing test', 'wpm and accuracy', 'wpm'],
+  ]],
+  ['other stuff', [
+    ['timer', 'timer', 'stopwatch, countdown, pomodoro', ':00'],
+    ['noise', 'noise machine', 'rain, brown noise, fan', '~'],
+    ['piano', 'piano', 'play with your keyboard', '&#9835;'],
+    ['draw', 'draw', 'brushes, fill, save png', '/'],
+    ['random', 'random', 'coin, dice, wheel, teams', '?'],
+    ['qr', 'qr code maker', 'links and wifi', '&#9638;'],
+  ]],
+];
+function draw() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  document.getElementById('out').innerHTML = GROUPS.map(([g, items]) => {
+    const list = items.filter(t => !q || (t[1] + ' ' + t[2]).includes(q));
+    return list.length ? `<h2 class="grp">${g}</h2><div class="tools">${list.map(([id, n, d, ic]) => `<a class="tl" href="/tools/${id}/"><div class="card"><i>${ic}</i><div><b>${n}</b><p>${d}</p></div></div></a>`).join('')}</div>` : '';
+  }).join('') || '<p class="muted">nothing matches</p>';
+}
+document.getElementById('q').oninput = draw;
+draw();
+</script>
+</body>
+</html>

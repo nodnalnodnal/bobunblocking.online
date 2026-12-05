@@ -173,7 +173,7 @@
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   // ---- header and footer ----
-  const NAV = [['/', 'home'], ['/games/', 'games'], ['/check/', 'checker'], ['/bookmarklets/', 'bookmarklets'], ['/settings/', 'settings']];
+  const NAV = [['/', 'home'], ['/games/', 'games'], ['/tools/', 'tools'], ['/check/', 'checker'], ['/bookmarklets/', 'bookmarklets'], ['/settings/', 'settings']];
   function header(on) {
     const h = document.createElement('header');
     h.className = 'top';
