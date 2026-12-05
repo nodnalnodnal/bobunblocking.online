@@ -30,6 +30,16 @@ label.sw input { width: 18px; height: 18px; accent-color: var(--accent); }
   <p class="muted" style="margin:0">saved in this browser only.</p>
 
   <section class="card">
+    <h2>theme</h2>
+    <div class="cloaks" id="themes"></div>
+  </section>
+
+  <section class="card">
+    <h2>your stats</h2>
+    <div id="stats" class="small muted">nothing played yet</div>
+  </section>
+
+  <section class="card">
     <h2>tab cloak</h2>
     <p class="muted small">makes this site's tab look like something school approved. it applies to every bob page.</p>
     <div class="cloaks" id="cloaks"></div>
@@ -50,7 +60,7 @@ label.sw input { width: 18px; height: 18px; accent-color: var(--accent); }
     </div>
     <div class="row">
       <span>goes to:</span>
-      <select id="urlPick"><option value="https://classroom.google.com/">google classroom</option><option value="https://docs.google.com/">google docs</option><option value="https://drive.google.com/">google drive</option><option value="https://www.khanacademy.org/">khan academy</option><option value="https://clever.com/">clever</option><option value="https://www.google.com/">google</option><option value="custom">custom...</option></select>
+      <select id="urlPick"><option value="/docs/">bob's fake doc (works offline)</option><option value="https://classroom.google.com/">google classroom</option><option value="https://docs.google.com/">google docs</option><option value="https://drive.google.com/">google drive</option><option value="https://www.khanacademy.org/">khan academy</option><option value="https://clever.com/">clever</option><option value="https://www.google.com/">google</option><option value="custom">custom...</option></select>
       <input type="url" id="url" class="grow" placeholder="https://..." hidden>
       <button class="btn sm" id="test">test it</button>
     </div>
@@ -61,6 +71,13 @@ label.sw input { width: 18px; height: 18px; accent-color: var(--accent); }
     <p class="muted small">opens bob inside an about:blank tab. the address bar says about:blank and bob never shows up in your history.</p>
     <div class="row" style="margin-bottom:.8rem"><button class="btn go" id="launch" data-no-blank>open bob in about:blank</button></div>
     <label class="sw"><input type="checkbox" id="auto"> do it automatically. the first click on any bob page opens about:blank and sends this tab to your panic page</label>
+  </section>
+
+  <section class="card">
+    <h2>move your saves</h2>
+    <p class="muted small">every game keeps its progress in this browser. export it to a file, then import it on another computer or after clearing your browser. importing replaces what's here.</p>
+    <div class="row"><button class="btn go" id="exp">export saves</button><label class="btn" for="impFile">import saves</label><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+    <p class="small" id="saveMsg" style="margin:.6rem 0 0"></p>
   </section>
 
   <section class="card">
@@ -75,6 +92,7 @@ label.sw input { width: 18px; height: 18px; accent-color: var(--accent); }
   </section>
 </main>
 <script src="/assets/bob.js"></script>
+<script src="/assets/saves.js"></script>
 <script>
 BOB.header('settings');
 const $ = id => document.getElementById(id), esc = BOB.esc;
@@ -137,18 +155,50 @@ async function offline() {
 $('update').onclick = async () => {
   const r = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration('/');
   if (r) await r.update();
-  await caches.delete('bob-shell-v1').catch(() => {});
+  for (const k of await caches.keys()) if (k.startsWith('bob-shell-')) await caches.delete(k);
   BOB.toast('updating...'); setTimeout(() => location.reload(), 800);
 };
 $('wipe').onclick = async () => { if (!confirm('delete every saved game? they will need internet again.')) return; await caches.delete('bob-games'); BOB.store.set('bobSaved', {}); offline(); BOB.toast('deleted'); };
 $('reset').onclick = async () => {
   if (!confirm('reset all settings, favorites and saved games?')) return;
-  ['bob', 'bobSaved', 'bobFav', 'bobRecent', 'bobFilter'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  ['bob', 'bobSaved', 'bobFav', 'bobRecent', 'bobFilter', 'bobTime', 'bobSort'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
   for (const k of await caches.keys()) if (k.startsWith('bob-')) await caches.delete(k);
   location.reload();
 };
 
-drawCloaks(); drawPanic(); offline();
+// ---- theme ----
+function drawThemes() {
+  const cur = BOB.get().theme;
+  $('themes').innerHTML = Object.entries(BOB.THEMES).map(([k, t]) => `<button class="cloak${k === cur ? ' on' : ''}" data-theme="${k}"><span style="width:18px;height:18px;border-radius:50%;background:${t[0]};box-shadow:0 0 0 3px ${t[2]}"></span>${k}</button>`).join('');
+}
+$('themes').onclick = e => { const b = e.target.closest('[data-theme]'); if (!b) return; BOB.set({ theme: b.dataset.theme }); drawThemes(); drawCloaks(); };
+
+// ---- stats ----
+function drawStats() {
+  const t = BOB.times(), names = Object.fromEntries(BOB.GAMES.map(g => [g[0], g[1]]));
+  const rows = Object.entries(t).filter(([id]) => names[id]).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return;
+  const total = rows.reduce((a, r) => a + r[1], 0);
+  $('stats').innerHTML = `<p style="color:var(--fg);margin:0 0 .5rem"><b>${BOB.fmtTime(total)}</b> played across <b>${rows.length}</b> game${rows.length === 1 ? '' : 's'}</p>` +
+    rows.slice(0, 8).map(([id, s]) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:.25rem 0"><a href="/games/?g=${id}">${esc(names[id])}</a><span>${BOB.fmtTime(s)}</span></div>`).join('');
+}
+
+// ---- saves ----
+$('exp').onclick = async () => {
+  $('saveMsg').style.color = ''; $('saveMsg').textContent = 'packing up your saves...';
+  try { const r = await BOBSAVES.download(); $('saveMsg').style.color = 'var(--accent)'; $('saveMsg').textContent = `exported ${BOB.mb(r.size)} (${r.keys} settings, ${r.dbs} game databases)`; }
+  catch (e) { $('saveMsg').style.color = 'var(--bad)'; $('saveMsg').textContent = 'export failed: ' + e.message; }
+};
+$('impFile').onchange = async () => {
+  const f = $('impFile').files[0]; if (!f) return;
+  if (!confirm('import this save file? it replaces the saves in this browser.')) { $('impFile').value = ''; return; }
+  $('saveMsg').style.color = ''; $('saveMsg').textContent = 'importing...';
+  try { await BOBSAVES.restore(JSON.parse(await f.text())); $('saveMsg').style.color = 'var(--accent)'; $('saveMsg').textContent = 'imported. your games have their progress back'; drawStats(); drawThemes(); drawCloaks(); drawPanic(); }
+  catch (e) { $('saveMsg').style.color = 'var(--bad)'; $('saveMsg').textContent = 'import failed: ' + e.message; }
+  $('impFile').value = '';
+};
+
+drawThemes(); drawStats(); drawCloaks(); drawPanic(); offline();
 </script>
 </body>
 </html>

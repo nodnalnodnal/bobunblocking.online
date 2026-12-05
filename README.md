@@ -2,10 +2,11 @@
 
 bob unblocking co. static site on github pages, plus one tiny api on the home server for filter reports.
 
-- `/games/` 28 games. "save offline" puts a whole game in the browser so it loads with no internet or after the domain gets blocked
+- `/games/` 86 games. "save offline" puts a whole game in the browser so it loads with no internet or after the domain gets blocked
 - `/check/` tests if a site loads on your network, plus crowd reports per school filter
-- `/bookmarklets/` 16 drag-to-bookmarks-bar tools
-- `/settings/` tab cloak, panic key, about:blank mode, offline storage
+- `/bookmarklets/` 20 drag-to-bookmarks-bar tools
+- `/settings/` themes, play time stats, tab cloak, panic key, about:blank mode, save export/import, offline storage
+- `/docs/` fake doc boss screen. mash keys and an essay types itself. esc 3 times goes back
 - `sw.js` the offline worker. bump `SHELL` in it when you change site pages so people get the new ones
 - `g/files.json` list of every file per game, used by "save offline". regenerate it if you add a game:
 

@@ -42,10 +42,11 @@
   </section>
 
   <div class="tiles">
-    <a class="tile" href="/games/"><div class="card"><span class="num" id="nGames"></span><b>games</b><p>save any game and it keeps working with no internet, even after the site gets blocked</p></div></a>
+    <a class="tile" href="/games/"><div class="card"><span class="num" id="nGames"></span><b>games</b><p>86 games. save any of them and they keep working with no internet, even after the site gets blocked</p></div></a>
     <a class="tile" href="/check/"><div class="card"><span class="num">?</span><b>filter checker</b><p>is a site blocked on your network? test it right now and see what other people report</p></div></a>
     <a class="tile" href="/bookmarklets/"><div class="card"><span class="num" id="nBm"></span><b>bookmarklets</b><p>drag to your bookmarks bar. tab cloak, edit any page, dark mode, auto clicker and more</p></div></a>
-    <a class="tile" href="/settings/"><div class="card"><span class="num">!</span><b>tab cloak and panic key</b><p>make the tab look like google docs and get out with one key</p></div></a>
+    <a class="tile" href="/settings/"><div class="card"><span class="num">!</span><b>tab cloak and panic key</b><p>make the tab look like google docs and get out with one key. themes and save transfer too</p></div></a>
+    <a class="tile" href="/docs/" data-no-blank><div class="card"><span class="num">~</span><b>fake doc</b><p>a doc that types a whole essay as you mash keys. works offline. press esc 3 times to come back</p></div></a>
   </div>
 
   <section class="section" id="recentWrap" hidden>
@@ -68,7 +69,9 @@ const QUOTES = [
 ];
 document.getElementById('quote').textContent = '"' + QUOTES[Math.floor(Math.random() * QUOTES.length)] + '"';
 document.getElementById('nGames').textContent = BOB.GAMES.length;
-document.getElementById('nBm').textContent = 16;
+document.getElementById('nBm').textContent = 20;
+const played = Object.values(BOB.times()).reduce((a, b) => a + b, 0);
+if (played >= 60) document.getElementById('quote').insertAdjacentHTML('afterend', `<p class="small muted" style="margin:-.6rem 0 1rem">you've played ${BOB.fmtTime(played)} here. bob is proud and also concerned</p>`);
 document.getElementById('random').onclick = () => { const g = BOB.GAMES[Math.floor(Math.random() * BOB.GAMES.length)]; location.href = '/games/?g=' + g[0]; };
 document.getElementById('blank').onclick = () => { if (!BOB.launchBlank()) BOB.toast('popup blocked. allow popups for this site'); };
 

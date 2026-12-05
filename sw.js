@@ -1,16 +1,23 @@
 // keeps bob working offline. the site pages are saved on the first visit, games
 // are saved when you play them (or all at once with "save offline")
-const SHELL = 'bob-shell-v1';
+const SHELL = 'bob-shell-v2';
 const GAMES = 'bob-games';
-const IDS = ['2048', 'adarkroom', 'astray', 'backcountry', 'breaklock', 'chess', 'chromedino', 'cookieclicker', 'crossyroad', 'cuttherope', 'doodlejump', 'doom', 'hexgl', 'hextris', 'monkeymart', 'motox3m', 'q1k3', 'radiusraid', 'retrobowl', 'slope', 'snake', 'stack', 'tetris', 'tinyfishing', 'tunnelrush', 'vex3', 'webecomewhatwebehold', 'worldshardestgame2'];
 const SHELL_FILES = [
-  '/', '/games/', '/check/', '/bookmarklets/', '/settings/', '/404.html', '/manifest.webmanifest',
-  '/assets/bob.css', '/assets/bob.js', '/assets/bob.png', '/assets/icon-192.png', '/assets/icon-512.png', '/g/files.json',
-  ...IDS.map(id => `/assets/thumbs/${id}.jpg`),
+  '/', '/games/', '/check/', '/bookmarklets/', '/settings/', '/docs/', '/404.html', '/manifest.webmanifest',
+  '/assets/bob.css', '/assets/bob.js', '/assets/saves.js', '/assets/bob.png', '/assets/icon-192.png', '/assets/icon-512.png', '/g/files.json',
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(SHELL);
+    await c.addAll(SHELL_FILES);
+    // thumbnails for every game, so the games page looks right offline
+    try {
+      const ids = Object.keys(await (await c.match('/g/files.json')).json());
+      await Promise.all(ids.map(id => c.add(`/assets/thumbs/${id}.jpg`).catch(() => {})));
+    } catch (err) {}
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()

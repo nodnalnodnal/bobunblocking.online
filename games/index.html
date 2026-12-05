@@ -30,9 +30,11 @@
     </div>
     <p class="muted small">"save offline" downloads the whole game into your browser. after that it loads with no internet, and keeps loading even if this site gets blocked by your network.</p>
     <div class="row" style="margin-bottom:1rem">
-      <input type="search" id="q" class="grow" placeholder="search games..." autocomplete="off">
+      <input type="search" id="q" class="grow" placeholder="search games... (press /)" autocomplete="off" data-search>
       <div class="tabs" id="tabs"><button data-t="all" class="on">all</button><button data-t="saved">saved</button><button data-t="fav">favorites</button></div>
+      <select id="sort"><option value="az">a to z</option><option value="played">most played</option><option value="recent">recently played</option><option value="small">smallest</option></select>
     </div>
+    <div class="tabs" id="cats" style="flex-wrap:wrap;margin:-.3rem 0 1rem"></div>
     <div class="bar" id="allBar" hidden style="margin-bottom:1rem"><i></i></div>
     <div class="shelf" id="shelf"></div>
     <p class="muted" id="none" hidden>nothing here yet</p>
@@ -58,7 +60,12 @@
 BOB.header('games');
 const $ = id => document.getElementById(id), esc = BOB.esc;
 const byId = Object.fromEntries(BOB.GAMES.map(g => [g[0], g]));
-let tab = 'all', FILES = {}, busy = {};
+let tab = 'all', cat = 'all', FILES = {}, busy = {};
+const CATS = ['all', ...[...new Set(BOB.GAMES.map(g => g[3]))].sort()];
+$('cats').innerHTML = CATS.map(c => `<button data-c="${c}"${c === 'all' ? ' class="on"' : ''}>${c}${c === 'all' ? '' : ' ' + BOB.GAMES.filter(g => g[3] === c).length}</button>`).join('');
+$('cats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; [...$('cats').children].forEach(x => x.classList.toggle('on', x === b)); draw(); };
+$('sort').value = BOB.store.get('bobSort', 'az');
+$('sort').onchange = () => { BOB.store.set('bobSort', $('sort').value); draw(); };
 const saved = () => BOB.store.get('bobSaved', {});
 const favs = () => BOB.store.get('bobFav', []);
 const canSave = 'caches' in window;
@@ -69,15 +76,19 @@ function saveLabel(id) {
   return 'save offline' + (FILES[id] ? ' · ' + BOB.mb(FILES[id].size) : '');
 }
 function card(id) {
-  const [, n, d] = byId[id], s = !!saved()[id], f = favs().includes(id);
+  const [, n, d] = byId[id], s = !!saved()[id], f = favs().includes(id), t = BOB.times()[id];
   return `<div class="game" data-id="${id}"><button class="star${f ? ' on' : ''}" data-star="${id}" title="favorite">&#9733;</button>
     <a class="play" href="?g=${id}" data-g="${id}"><img src="/assets/thumbs/${id}.jpg" alt="" loading="lazy"><b>${esc(n)}</b><span class="d">${esc(d)}</span></a>
-    <div class="foot">${canSave ? `<button class="btn sm" data-save="${id}"${busy[id] !== undefined ? ' disabled' : ''}>${saveLabel(id)}</button>` : ''}${s ? '<span class="pill ok">offline</span>' : ''}</div>
+    <div class="foot">${canSave ? `<button class="btn sm" data-save="${id}"${busy[id] !== undefined ? ' disabled' : ''}>${saveLabel(id)}</button>` : ''}<span class="row" style="gap:.3rem">${t >= 60 ? `<span class="pill" title="time played">${BOB.fmtTime(t)}</span>` : ''}${s ? '<span class="pill ok">offline</span>' : ''}</span></div>
     ${busy[id] !== undefined ? `<div class="bar" style="margin:0 .7rem .6rem"><i style="width:${busy[id] * 100}%"></i></div>` : ''}</div>`;
 }
 function draw() {
   const q = $('q').value.trim().toLowerCase(), s = saved(), f = favs();
-  const list = BOB.GAMES.filter(([id, n, d]) => (!q || (n + ' ' + d).toLowerCase().includes(q)) && (tab === 'all' || (tab === 'saved' && s[id]) || (tab === 'fav' && f.includes(id)))).map(g => g[0]);
+  let list = BOB.GAMES.filter(([id, n, d, c]) => (!q || (n + ' ' + d + ' ' + c).toLowerCase().includes(q)) && (cat === 'all' || c === cat) && (tab === 'all' || (tab === 'saved' && s[id]) || (tab === 'fav' && f.includes(id)))).map(g => g[0]);
+  const sort = $('sort').value, tm = BOB.times(), rec = BOB.store.get('bobRecent', []);
+  if (sort === 'played') list.sort((a, b) => (tm[b] || 0) - (tm[a] || 0));
+  if (sort === 'recent') list.sort((a, b) => (rec.indexOf(a) + 1 || 999) - (rec.indexOf(b) + 1 || 999));
+  if (sort === 'small' && FILES[list[0]]) list.sort((a, b) => (FILES[a] ? FILES[a].size : 0) - (FILES[b] ? FILES[b].size : 0));
   $('shelf').innerHTML = list.map(card).join('');
   $('none').hidden = list.length > 0;
   storage();
@@ -145,6 +156,14 @@ $('pBack').onclick = () => close(true);
 $('pSave').onclick = () => cur && save(cur);
 $('pFs').onclick = () => { const f = $('frameWrap'); (f.requestFullscreen || f.webkitRequestFullscreen).call(f); };
 $('pBlank').onclick = () => { if (!BOB.launchBlank(location.origin + '/g/' + cur + '/')) BOB.toast('popup blocked. allow popups for this site'); };
+// count play time while a game is open and the tab is visible
+setInterval(() => { if (cur && document.visibilityState === 'visible') BOB.addTime(cur, 5); }, 5000);
+addEventListener('keydown', e => {
+  if (!cur || e.ctrlKey || e.metaKey || e.altKey || /^(input|textarea|select)$/i.test(e.target.tagName)) return;
+  if (e.key === 'f') $('pFs').click();
+  if (e.key === 'Backspace' && !document.fullscreenElement) { e.preventDefault(); close(true); }
+});
+
 function route() { const g = new URLSearchParams(location.search).get('g'); g ? open(g) : close(); }
 addEventListener('popstate', route);
 
