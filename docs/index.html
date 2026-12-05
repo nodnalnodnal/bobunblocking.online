@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Untitled document</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h10l5 5v15H5z' fill='%234285f4'/%3E%3Cpath d='M15 2v5h5' fill='%23a1c2fa'/%3E%3Cpath d='M8 11h9M8 14h9M8 17h6' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; background: #f9fbfd; color: #202124; }
+body { display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; gap: 10px; padding: 8px 14px 0; background: #f9fbfd; }
+.top .ic { width: 28px; height: 36px; }
+.name { font-size: 18px; padding: 2px 6px; border: 1px solid transparent; border-radius: 4px; outline: none; }
+.name:hover, .name:focus { border-color: #dadce0; }
+.menu { display: flex; gap: 2px; font-size: 14px; margin-left: -6px; }
+.menu span { padding: 3px 7px; border-radius: 4px; cursor: default; }
+.menu span:hover { background: #e8eaed; }
+.right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.share { background: #c2e7ff; border-radius: 999px; padding: 9px 22px; font-size: 14px; font-weight: 600; color: #001d35; }
+.av { width: 32px; height: 32px; border-radius: 50%; background: #7cb342; color: #fff; display: grid; place-items: center; font-weight: 600; }
+.tools { margin: 8px 14px; background: #edf2fa; border-radius: 24px; height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 12px; font-size: 13px; color: #444; }
+.tools span { padding: 4px 7px; border-radius: 4px; }
+.tools .sep { width: 1px; height: 20px; background: #c7c7c7; padding: 0; margin: 0 4px; }
+.desk { flex: 1; overflow: auto; padding: 18px 0 60px; }
+.page { width: 816px; max-width: calc(100% - 24px); min-height: 1056px; margin: 0 auto; background: #fff; box-shadow: 0 1px 3px #3c40434d, 0 4px 8px 3px #3c404326; padding: 96px 96px; font: 11pt/1.5 Arial, sans-serif; white-space: pre-wrap; word-wrap: break-word; outline: none; }
+@media (max-width: 860px) { .page { padding: 48px 28px; } .menu, .tools { display: none; } }
+.caret { display: inline-block; width: 1px; height: 1.1em; background: #000; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.saved { font-size: 12px; color: #5f6368; }
+</style>
+</head>
+<body>
+<div class="top">
+  <svg class="ic" viewBox="0 0 24 30"><path d="M2 1h13l7 7v21H2z" fill="#4285f4"/><path d="M15 1v7h7" fill="#a1c2fa"/><path d="M6 14h12M6 18h12M6 22h8" stroke="#fff" stroke-width="1.6"/></svg>
+  <div>
+    <div class="name" contenteditable="true" spellcheck="false" id="name">Untitled document</div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Tools</span><span>Extensions</span><span>Help</span></div>
+  </div>
+  <div class="right"><span class="saved" id="saved">All changes saved</span><span class="share">Share</span><div class="av">S</div></div>
+</div>
+<div class="tools"><span>&#8630;</span><span>&#8631;</span><span>&#9113;</span><span class="sep"></span><span>100%</span><span class="sep"></span><span>Normal text</span><span class="sep"></span><span>Arial</span><span class="sep"></span><span>&#8722; 11 +</span><span class="sep"></span><b>B</b><i style="padding:4px 7px">I</i><u style="padding:4px 7px">U</u><span class="sep"></span><span>&#8801;</span><span>&#9776;</span></div>
+<div class="desk"><div class="page" id="page"></div></div>
+<script>
+// mash any key and the next bit of the essay appears, like you're really typing it.
+// backspace deletes. esc three times in a row goes back to bob
+const ESSAY = `The Water Cycle and Its Effect on Local Weather
+
+Water is constantly moving between the ground, the oceans, and the sky. This movement is called the water cycle, and even though it happens all around us every day, most people never stop to think about how much it shapes the weather in the places where they live.
+
+The cycle begins with evaporation. When the sun heats lakes, rivers, and oceans, some of the water turns into vapor and rises into the air. Plants add to this through a process called transpiration, where water taken up by their roots escapes through tiny openings in their leaves. On a hot summer afternoon, a single large tree can release dozens of gallons of water into the atmosphere.
+
+As warm, moist air rises, it cools. Cooler air cannot hold as much water vapor, so the vapor condenses around small particles of dust and salt to form clouds. This is why clouds often build up over mountains and why coastal areas tend to see more fog than places further inland. The amount of moisture in the air, along with how quickly it cools, decides whether a day ends up clear, cloudy, or stormy.
+
+Once enough water droplets join together inside a cloud, they become too heavy to stay in the air and fall as precipitation. Depending on the temperature, this can be rain, snow, sleet, or hail. Precipitation refills lakes and rivers, soaks into the soil, and eventually seeps down into groundwater, where it can stay for years before it returns to the surface.
+
+The water cycle has a direct effect on local weather. Areas near large bodies of water usually have milder temperatures, because water heats up and cools down more slowly than land. Cities, on the other hand, often get warmer than the surrounding countryside because pavement and buildings absorb heat and rain runs off quickly instead of evaporating. Scientists call this the urban heat island effect.
+
+Human activity is changing parts of the cycle. Cutting down forests reduces transpiration, which can lead to drier conditions over time. Warmer global temperatures increase evaporation, which puts more water vapor into the atmosphere and can make heavy storms more intense. Understanding these connections helps communities plan for floods, droughts, and changes in their water supply.
+
+In conclusion, the water cycle is much more than a diagram in a science textbook. It connects the oceans, the sky, and the ground, and it plays a major role in the weather we experience every day. By paying attention to how water moves through our environment, we can better predict the weather and make smarter decisions about protecting the water we depend on.
+`;
+const page = document.getElementById('page'), savedEl = document.getElementById('saved');
+let pos = 0, text = '', escs = 0, saveT;
+function render() { page.innerHTML = ''; page.append(text); const c = document.createElement('span'); c.className = 'caret'; page.append(c); }
+function touch() { savedEl.textContent = 'Saving...'; clearTimeout(saveT); saveT = setTimeout(() => savedEl.textContent = 'All changes saved', 900); }
+addEventListener('keydown', e => {
+  if (e.target.id === 'name') { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') { if (++escs >= 3) location.href = '/'; return; }
+  escs = 0;
+  if (e.key === 'Backspace') { e.preventDefault(); text = text.slice(0, -1); pos = text.length; render(); touch(); return; }
+  if (e.key.length !== 1 && e.key !== 'Enter' && e.key !== 'Tab') return;
+  e.preventDefault();
+  const n = 2 + Math.floor(Math.random() * 3);
+  text += ESSAY.slice(pos, pos + n); pos = Math.min(ESSAY.length, pos + n);
+  render(); touch();
+  const r = page.lastChild.getBoundingClientRect(); if (r.bottom > innerHeight - 40) page.parentNode.scrollTop += r.bottom - innerHeight + 120;
+});
+document.getElementById('name').oninput = e => { document.title = (e.target.textContent.trim() || 'Untitled document'); };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>filter checker - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 720px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; }
+.site { display: flex; justify-content: space-between; align-items: center; gap: .4rem; padding: .45rem .7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: .9rem; cursor: pointer; }
+.site:hover { border-color: var(--accent); }
+.site img { width: 16px; height: 16px; flex: none; }
+.site span.n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+td, th { padding: .4rem .3rem; border-bottom: 1px solid var(--border); text-align: left; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; justify-content: space-between; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.list li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.result { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; font-size: 1.05rem; }
+.big { font-size: 1.4rem; font-weight: 800; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>filter checker</h1>
+  <p class="muted">type a site to test if it loads on the network you're on right now, and see what everyone else reports for each school filter.</p>
+
+  <form class="row" id="form">
+    <input type="text" id="d" class="grow" placeholder="youtube.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn go">check</button>
+  </form>
+
+  <section class="section card" id="out" hidden>
+    <div class="result"><span class="big" id="oDomain"></span><span id="oNet"></span></div>
+    <p class="muted small" id="oNote" style="margin:.4rem 0 1rem"></p>
+    <div class="grid2">
+      <div>
+        <h2>what people report</h2>
+        <div id="oReports"><p class="muted small">loading...</p></div>
+      </div>
+      <div>
+        <h2>is it blocked for you?</h2>
+        <p class="muted small">tell everyone else. pick your school's filter first (it remembers).</p>
+        <div class="row" style="margin-bottom:.6rem"><select id="filter" class="grow"></select></div>
+        <div class="row"><button class="btn" id="rBlocked">its blocked</button><button class="btn" id="rWorks">it works</button></div>
+        <p class="small" id="rMsg" style="margin-top:.6rem"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>popular sites on your network</h2><button class="btn sm" id="testAll">test all</button></div>
+    <div class="sites" id="sites"></div>
+    <p class="muted small" style="margin-top:.6rem">green loaded, red didnt. click one for reports.</p>
+  </section>
+
+  <section class="section grid2">
+    <div class="card"><h2>most reported blocked</h2><ul class="list" id="topB"><li class="muted">loading...</li></ul></div>
+    <div class="card"><h2>most reported working</h2><ul class="list" id="topO"><li class="muted">loading...</li></ul></div>
+  </section>
+
+  <section class="section muted small">
+    <h2 style="color:var(--fg)">how the test works</h2>
+    <p>your browser tries to reach the site from right here. if your network filter blocks it at the network level (most school wifi does) the request fails and it shows red. some filters, mostly chrome extensions like goguardian, block the page only when you open it in a tab, so a site can show green here and still be blocked when you visit it. thats what the reports are for.</p>
+  </section>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('checker');
+const API = 'https://api.bobunblocking.online';
+const $ = id => document.getElementById(id), esc = BOB.esc;
+const FILTERS = { goguardian: 'goguardian', securly: 'securly', lightspeed: 'lightspeed', linewize: 'linewize', iboss: 'iboss', blocksi: 'blocksi', umbrella: 'cisco umbrella', contentkeeper: 'contentkeeper', deledao: 'deledao', fortinet: 'fortinet', paloalto: 'palo alto', hapara: 'hapara', other: 'other / not sure' };
+const POPULAR = ['youtube.com', 'discord.com', 'reddit.com', 'tiktok.com', 'instagram.com', 'x.com', 'twitch.tv', 'spotify.com', 'roblox.com', 'chatgpt.com', 'github.com', 'poki.com', 'crazygames.com', 'coolmathgames.com', 'now.gg', 'store.steampowered.com', 'netflix.com', 'snapchat.com', 'pinterest.com', 'scratch.mit.edu', 'minecraft.net', 'wikipedia.org', 'landon.cool', 'replit.com'];
+
+$('filter').innerHTML = Object.entries(FILTERS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+$('filter').value = BOB.store.get('bobFilter', 'goguardian');
+$('filter').onchange = () => BOB.store.set('bobFilter', $('filter').value);
+
+function clean(s) {
+  s = String(s || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/:\d+$/, '').replace(/^www\./, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) && s.length <= 100 ? s : '';
+}
+
+// a no-cors request resolves for any answer from the server and fails if the network kills it
+async function probe(d) {
+  const t = performance.now();
+  try {
+    await fetch(`https://${d}/favicon.ico?bob=${Date.now()}`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(7000) });
+    return { ok: true, ms: Math.round(performance.now() - t) };
+  } catch (e) { return { ok: false, timeout: e.name === 'TimeoutError' }; }
+}
+
+let current = '';
+async function check(d) {
+  d = clean(d);
+  if (!d) return BOB.toast('that doesnt look like a website');
+  current = d; $('d').value = d;
+  history.replaceState(null, '', '?d=' + encodeURIComponent(d));
+  $('out').hidden = false; $('oDomain').textContent = d; $('rMsg').textContent = '';
+  $('oNet').innerHTML = '<span class="pill">testing...</span>'; $('oNote').textContent = '';
+  reports(d);
+  const r = await probe(d);
+  if (current !== d) return;
+  $('oNet').innerHTML = r.ok ? `<span class="pill ok">loads on your network · ${r.ms}ms</span>` : `<span class="pill bad">${r.timeout ? 'timed out' : 'blocked'} on your network</span>`;
+  $('oNote').textContent = r.ok ? 'your network let it through. an extension filter can still block the page when you open it.' : 'your network stopped it, or the site is down. if it loads at home, its blocked here.';
+}
+
+async function reports(d) {
+  try {
+    const r = await fetch(`${API}/check?d=${encodeURIComponent(d)}`, { signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    if (current !== d) return;
+    const rows = Object.entries(j.filters || {}).sort((a, b) => (b[1].b + b[1].o) - (a[1].b + a[1].o));
+    if (!rows.length) { $('oReports').innerHTML = '<p class="muted small">no reports yet. be the first</p>'; return; }
+    $('oReports').innerHTML = `<table><tr><th>filter</th><th></th><th class="n">blocked</th><th class="n">works</th></tr>${rows.map(([k, v]) => {
+      const p = v.b / (v.b + v.o), verdict = p >= .7 ? '<span class="pill bad">blocked</span>' : p <= .3 ? '<span class="pill ok">works</span>' : '<span class="pill warn">mixed</span>';
+      return `<tr><td>${esc(FILTERS[k] || k)}</td><td>${verdict}</td><td class="n">${v.b}</td><td class="n">${v.o}</td></tr>`;
+    }).join('')}</table>`;
+  } catch (e) {
+    if (current === d) $('oReports').innerHTML = '<p class="muted small">reports server isnt answering right now. the network test above still works.</p>';
+  }
+}
+
+async function report(blocked) {
+  if (!current) return;
+  const f = $('filter').value;
+  $('rMsg').className = 'small muted'; $('rMsg').textContent = 'sending...';
+  try {
+    const r = await fetch(`${API}/report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: current, f, b: blocked }), signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'didnt work');
+    $('rMsg').className = 'small'; $('rMsg').style.color = 'var(--accent)'; $('rMsg').textContent = 'thanks, counted';
+    reports(current); loadTop();
+  } catch (e) { $('rMsg').className = 'small'; $('rMsg').style.color = 'var(--bad)'; $('rMsg').textContent = e.name === 'TimeoutError' || e instanceof TypeError ? 'reports server isnt answering right now' : e.message; }
+}
+$('rBlocked').onclick = () => report(true);
+$('rWorks').onclick = () => report(false);
+$('form').onsubmit = e => { e.preventDefault(); check($('d').value); };
+
+// popular sites grid
+$('sites').innerHTML = POPULAR.map(d => `<div class="site" data-d="${d}"><img src="${BOB.icon(d)}" alt="" loading="lazy"><span class="n">${d}</span><span class="pill" data-s>-</span></div>`).join('');
+$('sites').onclick = e => { const s = e.target.closest('[data-d]'); if (s) { check(s.dataset.d); scrollTo({ top: 0, behavior: 'smooth' }); } };
+$('testAll').onclick = async () => {
+  $('testAll').disabled = true;
+  const els = [...$('sites').children];
+  els.forEach(el => { el.querySelector('[data-s]').className = 'pill'; el.querySelector('[data-s]').textContent = '...'; });
+  let i = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (i < els.length) {
+      const el = els[i++], r = await probe(el.dataset.d), s = el.querySelector('[data-s]');
+      s.className = 'pill ' + (r.ok ? 'ok' : 'bad'); s.textContent = r.ok ? r.ms + 'ms' : 'no';
+    }
+  }));
+  $('testAll').disabled = false;
+};
+
+async function loadTop() {
+  try {
+    const j = await (await fetch(`${API}/top`, { signal: AbortSignal.timeout(6000) })).json();
+    const li = (arr, k) => arr.length ? arr.map(x => `<li><a href="?d=${encodeURIComponent(x.d)}" data-check="${esc(x.d)}">${esc(x.d)}</a><span class="muted">${x[k]} reports</span></li>`).join('') : '<li class="muted">nothing yet</li>';
+    $('topB').innerHTML = li(j.blocked || [], 'b'); $('topO').innerHTML = li(j.open || [], 'o');
+  } catch (e) { $('topB').innerHTML = $('topO').innerHTML = '<li class="muted">reports server isnt answering right now</li>'; }
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-check]'); if (a) { e.preventDefault(); check(a.dataset.check); scrollTo({ top: 0, behavior: 'smooth' }); } });
+
+loadTop();
+const start = new URLSearchParams(location.search).get('d');
+if (start) check(start);
+</script>
+</body>
+</html>
