@@ -1,9 +1,10 @@
 // keeps bob working offline. the site pages are saved on the first visit, games
 // are saved when you play them (or all at once with "save offline")
-const SHELL = 'bob-shell-v2';
+const SHELL = 'bob-shell-v3';
 const GAMES = 'bob-games';
 const SHELL_FILES = [
-  '/', '/games/', '/check/', '/bookmarklets/', '/settings/', '/docs/', '/404.html', '/manifest.webmanifest',
+  '/', '/games/', '/check/', '/bookmarklets/', '/settings/', '/docs/', '/tools/', '/404.html', '/manifest.webmanifest',
+  '/tools/notes/', '/tools/calc/', '/tools/graph/', '/tools/convert/', '/tools/timer/', '/tools/typing/', '/tools/draw/', '/tools/noise/', '/tools/piano/', '/tools/random/', '/tools/text/', '/tools/grades/', '/tools/cite/', '/tools/flashcards/', '/tools/qr/', '/assets/vendor/qrcode.js',
   '/assets/bob.css', '/assets/bob.js', '/assets/saves.js', '/assets/bob.png', '/assets/icon-192.png', '/assets/icon-512.png', '/g/files.json',
 ];
 

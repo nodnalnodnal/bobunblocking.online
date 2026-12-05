@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>timer - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.laps { list-style: none; padding: 0; margin: 0 auto; max-width: 360px; font-family: var(--mono); }
+.laps li { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid var(--border); }
+.center { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+.pane[hidden] { display: none; }
+.events { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; margin-top: 1rem; }
+.events .card b { display: block; }
+.events .n { font: 700 1.4rem var(--mono); color: var(--accent); }
+.ring { height: 6px; background: var(--hover); border-radius: 3px; overflow: hidden; max-width: 420px; margin: 0 auto 1rem; }
+.ring i { display: block; height: 100%; background: var(--accent); width: 0; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>timer</h1></div>
+  <p class="muted" style="margin-top:-.6rem">stopwatch, countdown, pomodoro, and countdowns to any date</p>
+
+<div class="tabs" id="tabs" style="justify-content:center;margin-bottom:1rem"><button data-p="sw" class="on">stopwatch</button><button data-p="cd">countdown</button><button data-p="pomo">pomodoro</button><button data-p="ev">countdowns</button></div>
+<div class="card">
+  <div class="pane" id="sw"><div class="big-num" id="swT">0:00.00</div><div class="center"><button class="btn go" id="swGo">start</button><button class="btn" id="swLap">lap</button><button class="btn" id="swReset">reset</button></div><ol class="laps" id="laps" style="margin-top:1rem"></ol></div>
+  <div class="pane" id="cd" hidden>
+    <div class="center" id="cdSet" style="margin-bottom:.5rem"><input type="number" id="cdM" value="5" min="0" style="width:90px"> <span style="align-self:center">min</span> <input type="number" id="cdS" value="0" min="0" max="59" style="width:90px"> <span style="align-self:center">sec</span></div>
+    <div class="center small"><button class="btn sm" data-q="60">1m</button><button class="btn sm" data-q="300">5m</button><button class="btn sm" data-q="600">10m</button><button class="btn sm" data-q="1800">30m</button><button class="btn sm" data-q="3600">1h</button></div>
+    <div class="big-num" id="cdT">5:00</div><div class="ring"><i id="cdBar"></i></div>
+    <div class="center"><button class="btn go" id="cdGo">start</button><button class="btn" id="cdReset">reset</button></div>
+  </div>
+  <div class="pane" id="pomo" hidden>
+    <p class="center muted" id="pomoLabel">focus</p><div class="big-num" id="pomoT">25:00</div><div class="ring"><i id="pomoBar"></i></div>
+    <div class="center"><button class="btn go" id="pomoGo">start</button><button class="btn" id="pomoSkip">skip</button><button class="btn" id="pomoReset">reset</button></div>
+    <p class="center small muted" style="margin-top:1rem">25 min focus, 5 min break, long break every 4. done today: <b id="pomoDone">0</b></p>
+  </div>
+  <div class="pane" id="ev" hidden>
+    <div class="row"><input type="text" id="evName" placeholder="last day of school" class="grow"><input type="datetime-local" id="evDate"><button class="btn go" id="evAdd">add</button></div>
+    <div class="events" id="events"></div>
+  </div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const fmtMs = ms => { const t = Math.floor(ms / 10), cs = t % 100, s = Math.floor(t / 100) % 60, m = Math.floor(t / 6000) % 60, h = Math.floor(t / 360000); return (h ? h + ':' + pad(m) : m) + ':' + pad(s) + '.' + pad(cs); };
+const fmtS = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); };
+let ac;
+function beep(times = 3) {
+  try { ac = ac || new AudioContext(); for (let i = 0; i < times; i++) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .35; o.frequency.value = 880; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.start(t); o.stop(t + .3); } } catch (e) {}
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== b.dataset.p); };
+
+// stopwatch
+let swStart = 0, swAcc = 0, swRun = false, laps = [];
+setInterval(() => { if (swRun) $('swT').textContent = fmtMs(swAcc + Date.now() - swStart); }, 31);
+$('swGo').onclick = () => { if (swRun) { swAcc += Date.now() - swStart; swRun = false; $('swGo').textContent = 'start'; } else { swStart = Date.now(); swRun = true; $('swGo').textContent = 'pause'; } };
+$('swLap').onclick = () => { if (!swRun) return; const t = swAcc + Date.now() - swStart; laps.unshift(t); $('laps').innerHTML = laps.map((l, i) => `<li><span>lap ${laps.length - i}</span><span>${fmtMs(l - (laps[i + 1] || 0))}</span><span>${fmtMs(l)}</span></li>`).join(''); };
+$('swReset').onclick = () => { swRun = false; swAcc = 0; laps = []; $('laps').innerHTML = ''; $('swT').textContent = '0:00.00'; $('swGo').textContent = 'start'; };
+
+// countdown
+let cdEnd = 0, cdLeft = 300, cdTotal = 300, cdRun = false;
+const cdRead = () => { cdTotal = cdLeft = (+$('cdM').value || 0) * 60 + (+$('cdS').value || 0); cdShow(); };
+const cdShow = () => { $('cdT').textContent = fmtS(cdLeft); $('cdBar').style.width = (cdTotal ? (1 - cdLeft / cdTotal) * 100 : 0) + '%'; };
+$('cdM').oninput = $('cdS').oninput = () => { if (!cdRun) cdRead(); };
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = +b.dataset.q; $('cdM').value = Math.floor(q / 60); $('cdS').value = q % 60; cdRun = false; $('cdGo').textContent = 'start'; cdRead(); });
+$('cdGo').onclick = () => { if (cdRun) { cdRun = false; cdLeft = (cdEnd - Date.now()) / 1000; $('cdGo').textContent = 'start'; } else { if (cdLeft <= 0) cdRead(); cdEnd = Date.now() + cdLeft * 1000; cdRun = true; $('cdGo').textContent = 'pause'; } };
+$('cdReset').onclick = () => { cdRun = false; $('cdGo').textContent = 'start'; cdRead(); };
+setInterval(() => { if (!cdRun) return; cdLeft = (cdEnd - Date.now()) / 1000; if (cdLeft <= 0) { cdLeft = 0; cdRun = false; $('cdGo').textContent = 'start'; beep(5); BOB.toast('times up'); } cdShow(); }, 200);
+
+// pomodoro
+const P = [['focus', 1500], ['short break', 300], ['focus', 1500], ['short break', 300], ['focus', 1500], ['short break', 300], ['focus', 1500], ['long break', 900]];
+let pi = 0, pLeft = 1500, pEnd = 0, pRun = false;
+const today = new Date().toDateString();
+let pDone = BOB.store.get('bobPomo', {})[today] || 0; $('pomoDone').textContent = pDone;
+const pShow = () => { $('pomoLabel').textContent = P[pi][0]; $('pomoT').textContent = fmtS(pLeft); $('pomoBar').style.width = (1 - pLeft / P[pi][1]) * 100 + '%'; };
+const pNext = () => { if (P[pi][0] === 'focus') { pDone++; BOB.store.set('bobPomo', { [today]: pDone }); $('pomoDone').textContent = pDone; } pi = (pi + 1) % P.length; pLeft = P[pi][1]; if (pRun) pEnd = Date.now() + pLeft * 1000; pShow(); };
+$('pomoGo').onclick = () => { if (pRun) { pRun = false; pLeft = (pEnd - Date.now()) / 1000; $('pomoGo').textContent = 'start'; } else { pEnd = Date.now() + pLeft * 1000; pRun = true; $('pomoGo').textContent = 'pause'; } };
+$('pomoSkip').onclick = pNext;
+$('pomoReset').onclick = () => { pRun = false; pi = 0; pLeft = P[0][1]; $('pomoGo').textContent = 'start'; pShow(); };
+setInterval(() => { if (!pRun) return; pLeft = (pEnd - Date.now()) / 1000; if (pLeft <= 0) { beep(3); BOB.toast(P[pi][0] + ' done'); pNext(); } pShow(); BOB.setTitle(fmtS(pLeft) + ' ' + P[pi][0]); }, 250);
+pShow();
+
+// countdowns to dates
+let evs = BOB.store.get('bobEvents', []);
+function drawEv() {
+  const now = Date.now();
+  $('events').innerHTML = evs.sort((a, b) => a.t - b.t).map((e, i) => { let d = (e.t - now) / 1000, past = d < 0; d = Math.abs(d);
+    const days = Math.floor(d / 86400), hrs = Math.floor(d % 86400 / 3600), mins = Math.floor(d % 3600 / 60), secs = Math.floor(d % 60);
+    return `<div class="card"><div class="row" style="justify-content:space-between"><b>${BOB.esc(e.n)}</b><button class="btn sm" data-del="${i}">x</button></div><div class="n">${days}d ${pad(hrs)}:${pad(mins)}:${pad(secs)}</div><span class="small muted">${past ? 'ago' : 'to go'} · ${new Date(e.t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).toLowerCase()}</span></div>`; }).join('') || '<p class="muted">add something to count down to</p>';
+}
+$('evAdd').onclick = () => { const t = new Date($('evDate').value).getTime(); if (!t) return BOB.toast('pick a date'); evs.push({ n: $('evName').value.trim() || 'something', t }); BOB.store.set('bobEvents', evs); $('evName').value = ''; drawEv(); };
+$('events').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; evs.splice(+b.dataset.del, 1); BOB.store.set('bobEvents', evs); drawEv(); };
+setInterval(drawEv, 1000); drawEv();
+</script>
+</body>
+</html>
