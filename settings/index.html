@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>settings - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.cloaks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; margin-bottom: .8rem; }
+.cloak { display: flex; align-items: center; gap: .5rem; font: inherit; font-size: .9rem; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .5rem .7rem; cursor: pointer; text-align: left; }
+.cloak:hover { border-color: var(--accent); }
+.cloak.on { border-color: var(--accent); background: #3ddc9714; }
+.cloak img { width: 18px; height: 18px; flex: none; }
+.preview { display: inline-flex; align-items: center; gap: .5rem; background: #2a2f2d; border-radius: 8px 8px 0 0; padding: .45rem .9rem; font-size: .85rem; max-width: 100%; }
+.preview img { width: 16px; height: 16px; }
+.preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set { display: grid; gap: 1rem; }
+.set .card h2 { margin-top: 0; }
+label.sw { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
+label.sw input { width: 18px; height: 18px; accent-color: var(--accent); }
+#key { width: 90px; text-align: center; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<main class="wrap set">
+  <h1 style="margin-bottom:0">settings</h1>
+  <p class="muted" style="margin:0">saved in this browser only.</p>
+
+  <section class="card">
+    <h2>tab cloak</h2>
+    <p class="muted small">makes this site's tab look like something school approved. it applies to every bob page.</p>
+    <div class="cloaks" id="cloaks"></div>
+    <div class="row" id="customRow" hidden style="margin-bottom:.8rem">
+      <input type="text" id="cTitle" class="grow" placeholder="tab title">
+      <input type="text" id="cIcon" class="grow" placeholder="icon url or a site like docs.google.com">
+    </div>
+    <div class="muted small" style="margin-bottom:.3rem">your tab will look like:</div>
+    <div class="preview"><img id="pIcon" alt=""><span id="pTitle"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>panic key</h2>
+    <p class="muted small">press it anywhere on bob, even in the middle of a game, and the tab instantly goes somewhere boring. back button wont bring you back.</p>
+    <div class="row" style="margin-bottom:.6rem">
+      <span>key:</span><input type="text" id="key" readonly placeholder="none">
+      <button class="btn sm" id="keyClear">turn off</button>
+    </div>
+    <div class="row">
+      <span>goes to:</span>
+      <select id="urlPick"><option value="https://classroom.google.com/">google classroom</option><option value="https://docs.google.com/">google docs</option><option value="https://drive.google.com/">google drive</option><option value="https://www.khanacademy.org/">khan academy</option><option value="https://clever.com/">clever</option><option value="https://www.google.com/">google</option><option value="custom">custom...</option></select>
+      <input type="url" id="url" class="grow" placeholder="https://..." hidden>
+      <button class="btn sm" id="test">test it</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>about:blank</h2>
+    <p class="muted small">opens bob inside an about:blank tab. the address bar says about:blank and bob never shows up in your history.</p>
+    <div class="row" style="margin-bottom:.8rem"><button class="btn go" id="launch" data-no-blank>open bob in about:blank</button></div>
+    <label class="sw"><input type="checkbox" id="auto"> do it automatically. the first click on any bob page opens about:blank and sends this tab to your panic page</label>
+  </section>
+
+  <section class="card">
+    <h2>offline</h2>
+    <p class="muted small">bob saves its own pages the first time you visit, so the site loads with no internet. games you save on the games page are kept too.</p>
+    <p id="offInfo" class="small">checking...</p>
+    <div class="row">
+      <button class="btn sm" id="update">get the newest version of bob</button>
+      <button class="btn sm" id="wipe">delete all saved games</button>
+      <button class="btn sm" id="reset">reset everything</button>
+    </div>
+  </section>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('settings');
+const $ = id => document.getElementById(id), esc = BOB.esc;
+
+// ---- cloak ----
+function cloakIcon(k) { const c = BOB.CLOAKS[k]; return c.icon ? BOB.icon(c.icon) : '/assets/bob.png'; }
+function drawCloaks() {
+  const s = BOB.get();
+  $('cloaks').innerHTML = Object.entries(BOB.CLOAKS).map(([k, c]) => `<button class="cloak${s.cloak === k ? ' on' : ''}" data-k="${k}"><img src="${k === 'custom' ? (s.customIcon ? esc(iconUrl(s.customIcon)) : '/assets/bob.png') : cloakIcon(k)}" alt="">${esc(c.name)}</button>`).join('');
+  $('customRow').hidden = s.cloak !== 'custom';
+  $('cTitle').value = s.customTitle; $('cIcon').value = s.customIconRaw || '';
+  preview();
+}
+// "docs.google.com" turns into its favicon, a full url is used as-is
+function iconUrl(v) { v = v.trim(); if (!v) return ''; return /^(https?:|data:)/.test(v) ? v : BOB.icon(v.replace(/^\/+/, '')); }
+function preview() {
+  const s = BOB.get(), c = BOB.CLOAKS[s.cloak];
+  let t = 'settings - bob unblocking co.', ic = '/assets/bob.png';
+  if (s.cloak === 'custom') { t = s.customTitle || t; ic = s.customIcon || ic; }
+  else if (c && c.title) { t = c.title; ic = cloakIcon(s.cloak); }
+  $('pTitle').textContent = t; $('pIcon').src = ic;
+}
+$('cloaks').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; BOB.set({ cloak: b.dataset.k }); drawCloaks(); };
+$('cTitle').oninput = () => { BOB.set({ customTitle: $('cTitle').value }); preview(); };
+$('cIcon').oninput = () => { BOB.set({ customIconRaw: $('cIcon').value, customIcon: iconUrl($('cIcon').value) }); preview(); };
+
+// ---- panic ----
+function drawPanic() {
+  const s = BOB.get();
+  $('key').value = s.panicKey === ' ' ? 'space' : s.panicKey;
+  const known = [...$('urlPick').options].some(o => o.value === s.panicUrl);
+  $('urlPick').value = known ? s.panicUrl : 'custom';
+  $('url').hidden = known; $('url').value = s.panicUrl;
+}
+$('key').onfocus = () => { $('key').value = 'press a key'; };
+$('key').onblur = drawPanic;
+$('key').onkeydown = e => {
+  e.preventDefault(); e.stopPropagation();
+  if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+  BOB.set({ panicKey: e.key }); $('key').blur(); BOB.toast('panic key set');
+};
+$('keyClear').onclick = () => { BOB.set({ panicKey: '' }); drawPanic(); };
+$('urlPick').onchange = () => { if ($('urlPick').value === 'custom') { $('url').hidden = false; $('url').focus(); } else { BOB.set({ panicUrl: $('urlPick').value }); drawPanic(); } };
+$('url').onchange = () => { let u = $('url').value.trim(); if (u && !/^https?:\/\//.test(u)) u = 'https://' + u; if (u) BOB.set({ panicUrl: u }); drawPanic(); };
+$('test').onclick = () => { if (confirm('this leaves bob. go?')) BOB.panic(); };
+
+// ---- about:blank ----
+$('launch').onclick = () => { if (!BOB.launchBlank(location.origin + '/')) BOB.toast('popup blocked. allow popups for this site'); };
+$('auto').checked = BOB.get().autoBlank;
+$('auto').onchange = () => { BOB.set({ autoBlank: $('auto').checked }); BOB.toast($('auto').checked ? 'on. starts on your next page' : 'off'); };
+
+// ---- offline ----
+async function offline() {
+  const n = Object.keys(BOB.store.get('bobSaved', {})).length;
+  const worker = 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration('/'));
+  let use = '';
+  if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); use = ` · using ${BOB.mb(e.usage || 0)} of ${BOB.mb(e.quota || 0)}`; }
+  $('offInfo').innerHTML = (worker && worker.active ? '<span class="pill ok">offline mode on</span>' : '<span class="pill warn">offline mode starting</span>') + ` ${n} game${n === 1 ? '' : 's'} saved${use}`;
+}
+$('update').onclick = async () => {
+  const r = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration('/');
+  if (r) await r.update();
+  await caches.delete('bob-shell-v1').catch(() => {});
+  BOB.toast('updating...'); setTimeout(() => location.reload(), 800);
+};
+$('wipe').onclick = async () => { if (!confirm('delete every saved game? they will need internet again.')) return; await caches.delete('bob-games'); BOB.store.set('bobSaved', {}); offline(); BOB.toast('deleted'); };
+$('reset').onclick = async () => {
+  if (!confirm('reset all settings, favorites and saved games?')) return;
+  ['bob', 'bobSaved', 'bobFav', 'bobRecent', 'bobFilter'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  for (const k of await caches.keys()) if (k.startsWith('bob-')) await caches.delete(k);
+  location.reload();
+};
+
+drawCloaks(); drawPanic(); offline();
+</script>
+</body>
+</html>

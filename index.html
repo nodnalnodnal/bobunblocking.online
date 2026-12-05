@@ -1,1 +1,88 @@
-bob unblocking co.
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bob unblocking co.</title>
+<meta name="description" content="games that keep working offline, a school filter checker, and bookmarklets. by bob.">
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.hero { display: grid; grid-template-columns: auto 1fr; gap: 1.6rem; align-items: center; margin: 1rem 0 2rem; }
+.hero img { width: 128px; height: 128px; }
+.hero h1 { font-size: 2.2rem; margin: 0 0 .3rem; }
+.quote { color: var(--muted); font-style: italic; min-height: 1.6em; }
+@media (max-width: 600px) { .hero { grid-template-columns: 1fr; text-align: center; } .hero img { margin: 0 auto; width: 96px; height: 96px; } .hero .row { justify-content: center; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; }
+.tile { display: block; color: var(--fg); }
+.tile:hover { text-decoration: none; }
+.tile .card { height: 100%; transition: border-color .2s, transform .2s; }
+.tile:hover .card { border-color: var(--accent); transform: translateY(-2px); }
+.tile b { font-size: 1.05rem; }
+.tile p { color: var(--muted); font-size: .9rem; margin: .3rem 0 0; }
+.tile .num { float: right; color: var(--accent); font-weight: 800; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <img src="/assets/bob.png" class="pixel" alt="bob">
+    <div>
+      <h1>hi, i'm bob.</h1>
+      <p class="quote" id="quote"></p>
+      <div class="row">
+        <a class="btn go" href="/games/">play games</a>
+        <button class="btn" id="random">random game</button>
+        <button class="btn" id="blank" data-no-blank>open in about:blank</button>
+        <button class="btn" id="install" hidden>install bob as an app</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="tiles">
+    <a class="tile" href="/games/"><div class="card"><span class="num" id="nGames"></span><b>games</b><p>save any game and it keeps working with no internet, even after the site gets blocked</p></div></a>
+    <a class="tile" href="/check/"><div class="card"><span class="num">?</span><b>filter checker</b><p>is a site blocked on your network? test it right now and see what other people report</p></div></a>
+    <a class="tile" href="/bookmarklets/"><div class="card"><span class="num" id="nBm"></span><b>bookmarklets</b><p>drag to your bookmarks bar. tab cloak, edit any page, dark mode, auto clicker and more</p></div></a>
+    <a class="tile" href="/settings/"><div class="card"><span class="num">!</span><b>tab cloak and panic key</b><p>make the tab look like google docs and get out with one key</p></div></a>
+  </div>
+
+  <section class="section" id="recentWrap" hidden>
+    <div class="section-head"><h2>keep playing</h2><a class="small" href="/games/">all games</a></div>
+    <div class="shelf" id="recent"></div>
+  </section>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('home');
+const QUOTES = [
+  'have you tried turning it off and on again',
+  'i am not a real it guy. i just have the headset',
+  'press the panic key if anyone asks, i was never here',
+  'saved games work even when the wifi doesnt',
+  'my only certification is in vibes',
+  'i once unblocked a printer. it was not blocked',
+  'ticket closed: works on my machine',
+  'the cloud is just my computer in a different room',
+];
+document.getElementById('quote').textContent = '"' + QUOTES[Math.floor(Math.random() * QUOTES.length)] + '"';
+document.getElementById('nGames').textContent = BOB.GAMES.length;
+document.getElementById('nBm').textContent = 16;
+document.getElementById('random').onclick = () => { const g = BOB.GAMES[Math.floor(Math.random() * BOB.GAMES.length)]; location.href = '/games/?g=' + g[0]; };
+document.getElementById('blank').onclick = () => { if (!BOB.launchBlank()) BOB.toast('popup blocked. allow popups for this site'); };
+
+const byId = Object.fromEntries(BOB.GAMES.map(g => [g[0], g]));
+const recent = BOB.store.get('bobRecent', []).filter(id => byId[id]).slice(0, 5);
+if (recent.length) {
+  document.getElementById('recentWrap').hidden = false;
+  document.getElementById('recent').innerHTML = recent.map(id => { const [, n, d] = byId[id];
+    return `<div class="game"><a class="play" href="/games/?g=${id}"><img src="/assets/thumbs/${id}.jpg" alt="" loading="lazy"><b>${BOB.esc(n)}</b><span class="d">${BOB.esc(d)}</span></a><div class="foot"></div></div>`; }).join('');
+}
+
+let prompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; document.getElementById('install').hidden = false; });
+document.getElementById('install').onclick = async () => { if (!prompt) return; prompt.prompt(); await prompt.userChoice; prompt = null; document.getElementById('install').hidden = true; };
+</script>
+</body>
+</html>

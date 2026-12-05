@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bookmarklets - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.bms { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .8rem; }
+.bm { display: flex; flex-direction: column; gap: .5rem; }
+.bm .drag { align-self: flex-start; cursor: grab; background: var(--accent); color: #062417; font-weight: 700; border-radius: 6px; padding: .3rem .8rem; font-size: .9rem; }
+.bm .drag:hover { text-decoration: none; background: var(--accent2); }
+.bm p { margin: 0; color: var(--muted); font-size: .88rem; flex: 1; }
+.bm .row { justify-content: space-between; }
+details { margin-top: .2rem; }
+summary { cursor: pointer; color: var(--muted); font-size: .8rem; }
+pre { white-space: pre-wrap; word-break: break-all; font: .75rem/1.45 var(--mono); background: #0008; border: 1px solid var(--border); border-radius: 6px; padding: .6rem; margin: .4rem 0 0; max-height: 180px; overflow: auto; }
+.howto { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .8rem; margin-bottom: 1.5rem; }
+.howto b { color: var(--accent); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>bookmarklets</h1>
+  <p class="muted">little tools that live in your bookmarks bar and run on whatever page you're on.</p>
+  <div class="howto">
+    <div class="card small"><b>1. show the bar.</b> press ctrl+shift+b (cmd+shift+b on mac) so the bookmarks bar shows up.</div>
+    <div class="card small"><b>2. drag.</b> drag a green button up onto the bar. clicking it here does nothing on purpose.</div>
+    <div class="card small"><b>drag doesnt work?</b> hit "copy", make a new bookmark, and paste it in as the url. some schools turn bookmarklets off completely, nothing fixes that.</div>
+  </div>
+  <input type="search" id="q" placeholder="search bookmarklets..." style="width:100%;margin-bottom:1rem" autocomplete="off">
+  <div class="bms" id="bms"></div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('bookmarklets');
+const ORIGIN = location.origin;
+// [name, what it does, code]. code is the body of a function, so it can return early
+const BM = [
+  ['tab cloak', 'makes the tab say google docs with the docs icon. click again to put it back.',
+   "var d=document;if(d.__bobT){d.title=d.__bobT;d.querySelectorAll('link[data-bob]').forEach(function(l){l.remove()});d.__bobT=null;return}d.__bobT=d.title;d.title='Untitled document - Google Docs';var l=d.createElement('link');l.rel='icon';l.dataset.bob=1;l.href='https://www.google.com/s2/favicons?sz=64&domain=docs.google.com';d.head.appendChild(l)"],
+  ['about:blank this', 'reopens the page you are on inside an about:blank tab, so the address bar and history show nothing. some sites refuse to load in a frame.',
+   "var w=open('about:blank');if(!w)return alert('allow popups first');var f=w.document.createElement('iframe');f.src=location.href;f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';f.allow='fullscreen;autoplay';w.document.body.style.margin=0;w.document.title='Google Docs';w.document.body.appendChild(f)"],
+  ['edit any page', 'lets you click and type anywhere on the page. great for fake screenshots. click again to stop.',
+   "document.designMode=document.designMode=='on'?'off':'on'"],
+  ['dark mode', 'flips any page dark. pictures and videos stay normal. click again to undo.',
+   "var id='bob-dark',s=document.getElementById(id);if(s)return s.remove();s=document.createElement('style');s.id=id;s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#fff}img,video,picture,canvas,iframe,svg image,[style*=background-image]{filter:invert(1) hue-rotate(180deg)!important}';document.head.appendChild(s)"],
+  ['kill popups', 'removes cookie banners, sign up walls and anything stuck over the page, and turns scrolling back on.',
+   "document.querySelectorAll('body *').forEach(function(e){var c=getComputedStyle(e);if((c.position=='fixed'||c.position=='sticky')&&+c.zIndex>1&&e.offsetHeight>40)e.remove()});[document.documentElement,document.body].forEach(function(e){e.style.setProperty('overflow','auto','important');e.style.setProperty('position','static','important')})"],
+  ['let me copy', 'turns right click, text selecting and copy back on for sites that block it.',
+   "['contextmenu','copy','cut','paste','selectstart','mousedown','dragstart','keydown'].forEach(function(t){document.addEventListener(t,function(e){e.stopPropagation()},true)});var s=document.createElement('style');s.textContent='*{user-select:text!important;-webkit-user-select:text!important}';document.head.appendChild(s);document.oncontextmenu=document.onselectstart=document.oncopy=null"],
+  ['video speed', 'sets every video on the page to any speed, like 2x or 16x.',
+   "var r=parseFloat(prompt('speed? (1 = normal, max 16)','2'));if(!r)return;document.querySelectorAll('video,audio').forEach(function(v){v.playbackRate=Math.min(16,Math.max(.1,r))})"],
+  ['auto clicker', 'clicks wherever your mouse is, about 30 times a second. click the bookmark again to stop. made for cookie clicker.',
+   "if(window.__bobAC){clearInterval(window.__bobAC.i);removeEventListener('mousemove',window.__bobAC.m);window.__bobAC=null;return}var x=0,y=0,m=function(e){x=e.clientX;y=e.clientY};addEventListener('mousemove',m);window.__bobAC={m:m,i:setInterval(function(){var e=document.elementFromPoint(x,y);if(e)e.click()},33)}"],
+  ['js console', 'run javascript on any page when devtools are turned off. type code, get the result.',
+   "var c,l='';while((c=prompt('js (cancel to quit)',l))!=null){l=c;try{var r=(0,eval)(c);alert(typeof r=='object'?JSON.stringify(r,null,1):String(r))}catch(e){alert(e)}}"],
+  ['word count', 'counts words and characters in what you selected, or the whole page if nothing is selected.',
+   "var t=String(getSelection())||document.body.innerText,w=(t.match(/\\S+/g)||[]).length;alert(w+' words\\n'+t.length+' characters\\n'+Math.max(1,Math.round(w/230))+' min to read')"],
+  ['panic key', 'on this tab, pressing ` (the key under esc) jumps straight to google classroom.',
+   "if(window.__bobPanic)return alert('panic key already on. press `');window.__bobPanic=1;addEventListener('keydown',function(e){if(e.key=='`'){e.preventDefault();location.replace('https://classroom.google.com/')}},true);alert('panic key on. press ` to bail')"],
+  ['calculator', 'quick math without opening a new tab. supports + - * / ^ and parentheses.',
+   "var q,l='';while((q=prompt('math (cancel to quit)',l))!=null){l=q;if(!/^[\\d\\s+\\-*/().^%]+$/.test(q)){alert('numbers and + - * / ^ ( ) only');continue}try{l=String(Function('return ('+q.replace(/\\^/g,'**')+')')())}catch(e){alert('that math doesnt work')}}"],
+  ['bob games', 'opens bob games in an about:blank tab from anywhere.',
+   "var w=open('about:blank');if(!w)return alert('allow popups first');var f=w.document.createElement('iframe');f.src='" + ORIGIN + "/games/';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';f.allow='fullscreen;autoplay;gamepad;pointer-lock';w.document.body.style.margin=0;w.document.title='Google Docs';w.document.body.appendChild(f)"],
+  ['gravity', 'everything on the page falls down. reload to fix it.',
+   "var s=document.createElement('style');s.textContent='@keyframes bobfall{to{transform:translateY(120vh) rotate(var(--r))}}';document.head.appendChild(s);document.querySelectorAll('body *').forEach(function(e,i){if(e.children.length>3)return;e.style.setProperty('--r',(Math.random()*90-45)+'deg');e.style.animation='bobfall '+(1+Math.random()*2)+'s ease-in '+(Math.random()*1.5)+'s forwards'})"],
+  ['rainbow', 'makes the whole page cycle through colors. click again to stop.',
+   "var id='bob-rb',s=document.getElementById(id);if(s)return s.remove();s=document.createElement('style');s.id=id;s.textContent='@keyframes bobrb{to{filter:hue-rotate(360deg)}}html{animation:bobrb 3s linear infinite}';document.head.appendChild(s)"],
+  ['plain mode', 'strips all the styling off a page so it is just text and links. good for slow or cluttered sites.',
+   "document.querySelectorAll('style,link[rel=stylesheet]').forEach(function(e){e.remove()});document.querySelectorAll('[style]').forEach(function(e){e.removeAttribute('style')});document.body.style.cssText='max-width:720px;margin:2em auto;font:18px/1.6 Georgia,serif;padding:0 1em'"],
+];
+const href = code => 'javascript:' + encodeURIComponent('(function(){' + code + '})()');
+document.getElementById('bms').innerHTML = BM.map(([n, d, c], i) => `<div class="card bm" data-s="${BOB.esc((n + ' ' + d).toLowerCase())}">
+  <div class="row"><a class="drag" href="${BOB.esc(href(c))}" onclick="event.preventDefault();BOB.toast('drag it to your bookmarks bar')" title="drag me to your bookmarks bar">${BOB.esc(n)}</a><button class="btn sm" data-copy="${i}">copy</button></div>
+  <p>${BOB.esc(d)}</p>
+  <details><summary>see the code</summary><pre>${BOB.esc(c)}</pre></details></div>`).join('');
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const t = href(BM[+b.dataset.copy][2]);
+  try { await navigator.clipboard.writeText(t); BOB.toast('copied. paste it as a bookmark url'); }
+  catch (x) { prompt('copy this:', t); }
+});
+document.getElementById('q').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.bm').forEach(el => el.hidden = q && !el.dataset.s.includes(q)); };
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>games - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.tabs { display: flex; gap: .3rem; }
+.tabs button { font: inherit; font-size: .85rem; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 999px; padding: .25rem .8rem; cursor: pointer; }
+.tabs button.on { color: #062417; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+#player { display: none; }
+#player.on { display: block; }
+#frameWrap { width: 100%; height: calc(100vh - 210px); min-height: 360px; background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+#frameWrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+.ptop { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.ptop h1 { font-size: 1.4rem; margin: 0; }
+.store { font-size: .8rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div id="lib">
+    <div class="section-head" style="flex-wrap:wrap">
+      <h1 style="margin:0">games</h1>
+      <div class="row"><span class="store" id="storage"></span><button class="btn sm" id="saveAll">save all for offline</button></div>
+    </div>
+    <p class="muted small">"save offline" downloads the whole game into your browser. after that it loads with no internet, and keeps loading even if this site gets blocked by your network.</p>
+    <div class="row" style="margin-bottom:1rem">
+      <input type="search" id="q" class="grow" placeholder="search games..." autocomplete="off">
+      <div class="tabs" id="tabs"><button data-t="all" class="on">all</button><button data-t="saved">saved</button><button data-t="fav">favorites</button></div>
+    </div>
+    <div class="bar" id="allBar" hidden style="margin-bottom:1rem"><i></i></div>
+    <div class="shelf" id="shelf"></div>
+    <p class="muted" id="none" hidden>nothing here yet</p>
+  </div>
+
+  <div id="player">
+    <div class="ptop">
+      <h1 id="pTitle"></h1>
+      <div class="row">
+        <button class="btn sm" id="pSave"></button>
+        <button class="btn sm" id="pFs">fullscreen</button>
+        <button class="btn sm" id="pBlank" data-no-blank>about:blank</button>
+        <a class="btn sm" id="pNew" target="_blank">new tab</a>
+        <button class="btn sm" id="pBack">back</button>
+      </div>
+    </div>
+    <div id="frameWrap"></div>
+    <p class="muted small" id="pDesc" style="margin-top:.5rem"></p>
+  </div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('games');
+const $ = id => document.getElementById(id), esc = BOB.esc;
+const byId = Object.fromEntries(BOB.GAMES.map(g => [g[0], g]));
+let tab = 'all', FILES = {}, busy = {};
+const saved = () => BOB.store.get('bobSaved', {});
+const favs = () => BOB.store.get('bobFav', []);
+const canSave = 'caches' in window;
+
+function saveLabel(id) {
+  if (busy[id] !== undefined) return `saving ${Math.round(busy[id] * 100)}%`;
+  if (saved()[id]) return 'saved offline';
+  return 'save offline' + (FILES[id] ? ' · ' + BOB.mb(FILES[id].size) : '');
+}
+function card(id) {
+  const [, n, d] = byId[id], s = !!saved()[id], f = favs().includes(id);
+  return `<div class="game" data-id="${id}"><button class="star${f ? ' on' : ''}" data-star="${id}" title="favorite">&#9733;</button>
+    <a class="play" href="?g=${id}" data-g="${id}"><img src="/assets/thumbs/${id}.jpg" alt="" loading="lazy"><b>${esc(n)}</b><span class="d">${esc(d)}</span></a>
+    <div class="foot">${canSave ? `<button class="btn sm" data-save="${id}"${busy[id] !== undefined ? ' disabled' : ''}>${saveLabel(id)}</button>` : ''}${s ? '<span class="pill ok">offline</span>' : ''}</div>
+    ${busy[id] !== undefined ? `<div class="bar" style="margin:0 .7rem .6rem"><i style="width:${busy[id] * 100}%"></i></div>` : ''}</div>`;
+}
+function draw() {
+  const q = $('q').value.trim().toLowerCase(), s = saved(), f = favs();
+  const list = BOB.GAMES.filter(([id, n, d]) => (!q || (n + ' ' + d).toLowerCase().includes(q)) && (tab === 'all' || (tab === 'saved' && s[id]) || (tab === 'fav' && f.includes(id)))).map(g => g[0]);
+  $('shelf').innerHTML = list.map(card).join('');
+  $('none').hidden = list.length > 0;
+  storage();
+}
+async function storage() {
+  if (!navigator.storage || !navigator.storage.estimate) return;
+  const e = await navigator.storage.estimate();
+  $('storage').textContent = `${Object.keys(saved()).length} saved · using ${BOB.mb(e.usage || 0)}`;
+}
+async function save(id) {
+  if (saved()[id]) {
+    if (!confirm(`delete the offline copy of ${byId[id][1]}?`)) return;
+    await BOB.unsaveGame(id); draw(); syncPlayer(); return;
+  }
+  busy[id] = 0; draw(); syncPlayer();
+  let last = 0;
+  try {
+    await BOB.saveGame(id, p => { busy[id] = p; if (Date.now() - last > 150) { last = Date.now(); draw(); syncPlayer(); } });
+    BOB.toast(byId[id][1] + ' works offline now');
+  } catch (e) { BOB.toast('save failed: ' + e.message); }
+  delete busy[id]; draw(); syncPlayer();
+}
+document.addEventListener('click', e => {
+  const sv = e.target.closest('[data-save]'), st = e.target.closest('[data-star]'), g = e.target.closest('[data-g]');
+  if (sv) return save(sv.dataset.save);
+  if (st) { const f = favs(), id = st.dataset.star; BOB.store.set('bobFav', f.includes(id) ? f.filter(x => x !== id) : [...f, id]); return draw(); }
+  if (g && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button)) { e.preventDefault(); open(g.dataset.g, true); }
+});
+$('q').oninput = draw;
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); draw(); };
+$('saveAll').onclick = async () => {
+  const left = BOB.GAMES.map(g => g[0]).filter(id => !saved()[id]);
+  if (!left.length) return BOB.toast('everything is already saved');
+  const size = left.reduce((a, id) => a + (FILES[id] ? FILES[id].size : 0), 0);
+  if (!confirm(`download ${left.length} games (${BOB.mb(size)}) into your browser?`)) return;
+  $('saveAll').disabled = true; $('allBar').hidden = false;
+  for (let i = 0; i < left.length; i++) { await save(left[i]); $('allBar').firstElementChild.style.width = ((i + 1) / left.length * 100) + '%'; }
+  $('saveAll').disabled = false; $('allBar').hidden = true;
+};
+
+// ---- player ----
+let cur = null;
+function syncPlayer() { if (cur) { $('pSave').textContent = saveLabel(cur); $('pSave').disabled = busy[cur] !== undefined; $('pSave').hidden = !canSave; } }
+function open(id, push) {
+  const g = byId[id]; if (!g) return close();
+  cur = id;
+  if (push) history.pushState(null, '', '?g=' + id);
+  $('lib').hidden = true; $('player').classList.add('on');
+  $('pTitle').textContent = g[1]; $('pDesc').textContent = g[2];
+  $('frameWrap').innerHTML = `<iframe src="/g/${id}/" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>`;
+  BOB.hookFrame($('frameWrap').firstElementChild);
+  $('pNew').href = `/g/${id}/`;
+  BOB.setTitle(g[1] + ' - bob unblocking co.');
+  BOB.store.set('bobRecent', [id, ...BOB.store.get('bobRecent', []).filter(x => x !== id)].slice(0, 12));
+  syncPlayer();
+  setTimeout(() => { try { $('frameWrap').firstElementChild.focus(); } catch (e) {} }, 300);
+}
+function close(push) {
+  cur = null;
+  if (push) history.pushState(null, '', location.pathname);
+  $('frameWrap').innerHTML = ''; $('player').classList.remove('on'); $('lib').hidden = false;
+  BOB.setTitle('games - bob unblocking co.'); draw();
+}
+$('pBack').onclick = () => close(true);
+$('pSave').onclick = () => cur && save(cur);
+$('pFs').onclick = () => { const f = $('frameWrap'); (f.requestFullscreen || f.webkitRequestFullscreen).call(f); };
+$('pBlank').onclick = () => { if (!BOB.launchBlank(location.origin + '/g/' + cur + '/')) BOB.toast('popup blocked. allow popups for this site'); };
+function route() { const g = new URLSearchParams(location.search).get('g'); g ? open(g) : close(); }
+addEventListener('popstate', route);
+
+draw(); route();
+BOB.files().then(f => { FILES = f; draw(); syncPlayer(); }).catch(() => {});
+</script>
+</body>
+</html>
