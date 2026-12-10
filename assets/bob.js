@@ -182,7 +182,7 @@
       <nav>${NAV.map(([href, n]) => `<a href="${href}"${n === on ? ' class="on"' : ''}>${n}</a>`).join('')}</nav></div>`;
     document.body.prepend(h);
     const f = document.createElement('footer');
-    f.innerHTML = `bob unblocking co. · <code>${esc(get().panicKey || 'none')}</code> panic · <code>/</code> search · <code>r</code> random game · <code>g</code> games · <code>f</code> fullscreen · <a href="https://landon.cool/">landon.cool</a>`;
+    f.innerHTML = `bob unblocking co. · <code>${esc(get().panicKey || 'none')}</code> panic · <code>/</code> search · <code>r</code> random game · <code>g</code> games · <code>f</code> fullscreen · <a href="https://landon.cool/">landon.cool</a><div class="b88"><a href="https://landon.cool/"><img src="https://landon.cool/assets/buttons/landoncool.gif" width="88" height="31" alt="landon.cool"></a></div>`;
     document.body.appendChild(f);
     const net = () => { const el = document.getElementById('bobNet'); if (!el) return; el.textContent = navigator.onLine ? 'online' : 'offline, saved stuff still works'; el.classList.toggle('off', !navigator.onLine); };
     addEventListener('online', net); addEventListener('offline', net); net();

@@ -81,3 +81,4 @@ select option { background: var(--bg2); }
 .game .star.on { color: var(--warn); }
 .bar { height: 4px; background: var(--hover); border-radius: 2px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+footer .b88 { margin-top: .6rem; } footer .b88 img { image-rendering: pixelated; display: inline-block; vertical-align: middle; }
