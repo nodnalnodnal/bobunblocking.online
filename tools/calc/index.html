@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>calculator - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.calc { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1rem; }
+@media (max-width: 700px) { .calc { grid-template-columns: minmax(0, 1fr); } }
+#expr { width: 100%; font: 1.4rem var(--mono); text-align: right; }
+#res { font: 700 2.2rem var(--mono); text-align: right; min-height: 3rem; margin: .4rem 0 .8rem; word-break: break-all; }
+.keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; }
+.keys button { font: 1rem var(--mono); padding: .7rem 0; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
+.keys button:hover { border-color: var(--accent); }
+.keys .op { color: var(--accent); }
+.keys .eq { background: var(--accent); color: #062417; font-weight: 700; }
+#hist { list-style: none; margin: 0; padding: 0; font: .9rem var(--mono); }
+#hist li { padding: .35rem 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+#hist li:hover { color: var(--accent); }
+#hist small { color: var(--muted); display: block; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>calculator</h1></div>
+  <p class="muted" style="margin-top:-.6rem">scientific calculator. type or click, history included</p>
+
+<div class="calc">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:.4rem"><div class="tabs" id="mode"><button data-m="deg" class="on">deg</button><button data-m="rad">rad</button></div><span class="small muted">enter = solve · esc = clear</span></div>
+    <input type="text" id="expr" autocomplete="off" spellcheck="false" placeholder="2^10 / sqrt(16)">
+    <div id="res">0</div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="card"><div class="section-head"><h2>history</h2><button class="btn sm" id="clr">clear</button></div><ul id="hist"></ul></div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+let deg = BOB.store.get('bobCalcDeg', true), ans = 0, hist = BOB.store.get('bobCalcHist', []);
+const K = ['sin(','cos(','tan(','(',')','C','asin(','acos(','atan(','7','8','9','ln(','log(','sqrt(','4','5','6','^','!','%','1','2','3','pi','e','ans','0','.','=','/','*','-','+','abs(','⌫'];
+$('keys').innerHTML = K.map(k => `<button class="${/[\d.]/.test(k) ? '' : k === '=' ? 'eq' : 'op'}" data-k="${k}">${k.replace('(', '')}</button>`).join('');
+function fact(n) { if (n < 0 || n % 1) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+function evaluate(s) {
+  if (!s.trim()) return '';
+  let x = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
+  if (/[^0-9a-z.+\-*/^()!%,]/i.test(x)) throw new Error('bad character');
+  x = x.replace(/(\d+(?:\.\d+)?|\))!/g, 'fact($1)').replace(/\^/g, '**').replace(/(\d)(\(|pi|e\b|[a-z])/g, '$1*$2').replace(/\)(\d|\()/g, ')*$1');
+  const ok = /^(?:sin|cos|tan|asin|acos|atan|ln|log|sqrt|abs|fact|pi|e|ans|[0-9.+\-*/()%,])+$/;
+  if (!ok.test(x.replace(/\*\*/g, '*'))) throw new Error('unknown word');
+  const toR = v => deg ? v * Math.PI / 180 : v, fromR = v => deg ? v * 180 / Math.PI : v;
+  const f = Function('sin','cos','tan','asin','acos','atan','ln','log','sqrt','abs','fact','pi','e','ans', '"use strict";return (' + x.replace(/%/g, '/100') + ')');
+  return f(v => Math.sin(toR(v)), v => Math.cos(toR(v)), v => Math.tan(toR(v)), v => fromR(Math.asin(v)), v => fromR(Math.acos(v)), v => fromR(Math.atan(v)), Math.log, Math.log10, Math.sqrt, Math.abs, fact, Math.PI, Math.E, ans);
+}
+const fmt = v => typeof v !== 'number' ? String(v) : Number.isInteger(v) ? String(v) : String(+v.toPrecision(12));
+function live() { try { const v = evaluate($('expr').value); $('res').textContent = v === '' ? '0' : fmt(v); $('res').style.color = ''; } catch (e) { $('res').style.color = 'var(--muted)'; } }
+function solve() {
+  try { const v = evaluate($('expr').value); if (v === '' || Number.isNaN(v)) return; ans = v; hist.unshift([$('expr').value, fmt(v)]); hist = hist.slice(0, 50); BOB.store.set('bobCalcHist', hist); $('expr').value = fmt(v); live(); drawHist(); }
+  catch (e) { $('res').textContent = 'error'; $('res').style.color = 'var(--bad)'; }
+}
+function drawHist() { $('hist').innerHTML = hist.map(([a, b], i) => `<li data-i="${i}"><small>${BOB.esc(a)}</small>= ${BOB.esc(b)}</li>`).join('') || '<li class="muted">nothing yet</li>'; }
+$('keys').onclick = e => {
+  const k = e.target.closest('[data-k]'); if (!k) return; const v = k.dataset.k, el = $('expr');
+  if (v === '=') solve(); else if (v === 'C') { el.value = ''; live(); } else if (v === '⌫') { el.value = el.value.slice(0, -1); live(); } else { el.value += v; live(); }
+  el.focus();
+};
+$('expr').oninput = live;
+$('expr').onkeydown = e => { if (e.key === 'Enter') solve(); if (e.key === 'Escape') { $('expr').value = ''; live(); } };
+$('hist').onclick = e => { const li = e.target.closest('[data-i]'); if (li) { $('expr').value = hist[li.dataset.i][0]; live(); } };
+$('clr').onclick = () => { hist = []; BOB.store.set('bobCalcHist', hist); drawHist(); };
+$('mode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; deg = b.dataset.m === 'deg'; BOB.store.set('bobCalcDeg', deg); [...$('mode').children].forEach(x => x.classList.toggle('on', x === b)); live(); };
+[...$('mode').children].forEach(x => x.classList.toggle('on', (x.dataset.m === 'deg') === deg));
+drawHist(); $('expr').focus();
+</script>
+</body>
+</html>

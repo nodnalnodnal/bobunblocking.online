@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>typing test - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+#words { font: 1.45rem/2 var(--mono); color: var(--muted); user-select: none; min-height: 8.7rem; max-height: 8.7rem; overflow: hidden; position: relative; }
+#words .ok { color: var(--fg); }
+#words .bad { color: var(--bad); text-decoration: underline; }
+#words .cur { border-left: 2px solid var(--accent); margin-left: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { border-color: transparent; } }
+#inp { position: absolute; opacity: 0; pointer-events: none; }
+.stats { display: flex; gap: 2rem; justify-content: center; margin: 1rem 0; flex-wrap: wrap; text-align: center; }
+.stats b { display: block; font: 700 2rem var(--mono); color: var(--accent); }
+.stats span { color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>typing test</h1></div>
+  <p class="muted" style="margin-top:-.6rem">how fast can you type. wpm, accuracy, and your best scores</p>
+
+<div class="row" style="justify-content:space-between;margin-bottom:1rem"><div class="tabs" id="len"><button data-l="15">15s</button><button data-l="30" class="on">30s</button><button data-l="60">60s</button><button data-l="120">120s</button></div><div class="tabs" id="mode"><button data-m="common" class="on">common words</button><button data-m="hard">hard words</button></div></div>
+<div class="card" id="box" style="cursor:text">
+  <div class="row" style="justify-content:space-between;margin-bottom:.6rem"><span class="mono" style="color:var(--accent);font-size:1.3rem" id="clock">30</span><span class="small muted">just start typing · tab to restart</span></div>
+  <div id="words"></div><input id="inp" autocomplete="off" autocapitalize="off" spellcheck="false">
+</div>
+<div class="stats" id="res" hidden><div><b id="wpm">0</b><span>wpm</span></div><div><b id="acc">0%</b><span>accuracy</span></div><div><b id="best">0</b><span>your best</span></div></div>
+<div class="row" style="justify-content:center"><button class="btn" id="again">restart</button></div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+const COMMON = 'the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is was are been has had were said did many very great where through down should home every last life still between few too here world house again point need different same while next school under number always right place long play small end found something must keep help talk turn start show might city tree cross since hard learn plant cover food sun four state put close night real open seem together white begin got walk example ease paper group often run important until children side feet car mile young family leave watch far fish mountain stop once base hear horse cut sure color face wood main enough plain girl usual ready above ever red list though feel song music'.split(' ');
+const HARD = 'rhythm onomatopoeia juxtaposition quixotic mnemonic bureaucracy conscientious entrepreneur pharaoh xylophone silhouette phenomenon occurrence liaison questionnaire surveillance hierarchy millennium acquiesce idiosyncrasy chrysanthemum perseverance necessary accommodate embarrass rhinoceros pneumonia psychology sovereignty camouflage mischievous connoisseur symmetry labyrinth paraphernalia unequivocally cacophony exacerbate ubiquitous vicissitude zephyr kaleidoscope serendipity ambiguous colloquial fluorescent'.split(' ');
+let len = 30, mode = 'common', words = [], typed = [], cur = '', start = 0, timer = null, done = false, correctChars = 0, totalChars = 0;
+const pick = () => { const L = mode === 'hard' ? HARD.concat(COMMON.slice(0, 80)) : COMMON; return Array.from({ length: 250 }, () => L[Math.floor(Math.random() * L.length)]); };
+function reset() {
+  clearInterval(timer); timer = null; start = 0; done = false; words = pick(); typed = []; cur = ''; correctChars = totalChars = 0;
+  $('clock').textContent = len; $('res').hidden = true; $('inp').value = ''; render(); $('inp').focus();
+}
+function render() {
+  const i = typed.length;
+  let h = '';
+  for (let w = Math.max(0, i - 30); w < Math.min(words.length, i + 40); w++) {
+    const word = words[w];
+    if (w < i) { const t = typed[w]; h += `<span class="${t === word ? 'ok' : 'bad'}">${word}</span> `; }
+    else if (w === i) {
+      let s = '';
+      for (let c = 0; c < Math.max(word.length, cur.length); c++) {
+        const ch = word[c] ?? cur[c], cls = c < cur.length ? (cur[c] === word[c] ? 'ok' : 'bad') : '';
+        s += (c === cur.length ? '<span class="cur"></span>' : '') + `<span class="${cls}">${BOB.esc(ch)}</span>`;
+      }
+      if (cur.length >= word.length) s += '<span class="cur"></span>';
+      h += `<span id="curw">${s}</span> `;
+    } else h += word + ' ';
+  }
+  $('words').innerHTML = h;
+  const cw = $('curw'); if (cw && cw.offsetTop > 60) { /* keep current line on top */ $('words').scrollTop = cw.offsetTop - 4; }
+}
+function finish() {
+  done = true; clearInterval(timer);
+  const mins = len / 60, wpm = Math.round(correctChars / 5 / mins), acc = totalChars ? Math.round(correctChars / totalChars * 100) : 0;
+  const bests = BOB.store.get('bobTypeBest', {}), key = len + mode, best = Math.max(bests[key] || 0, wpm);
+  if (wpm > (bests[key] || 0)) { bests[key] = wpm; BOB.store.set('bobTypeBest', bests); if (wpm > 0) BOB.toast('new best'); }
+  $('wpm').textContent = wpm; $('acc').textContent = acc + '%'; $('best').textContent = best; $('res').hidden = false;
+}
+$('inp').addEventListener('input', () => {
+  if (done) { $('inp').value = ''; return; }
+  if (!start) { start = Date.now(); timer = setInterval(() => { const l = len - (Date.now() - start) / 1000; $('clock').textContent = Math.max(0, Math.ceil(l)); if (l <= 0) finish(); }, 100); }
+  const v = $('inp').value;
+  if (v.endsWith(' ')) {
+    const w = v.trim(); if (!w) { $('inp').value = ''; return; }
+    const target = words[typed.length];
+    for (let c = 0; c < Math.max(w.length, target.length); c++) { totalChars++; if (w[c] === target[c]) correctChars++; }
+    if (w === target) correctChars++; totalChars++;
+    typed.push(w); cur = ''; $('inp').value = '';
+  } else cur = v;
+  render();
+});
+$('inp').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); reset(); } });
+$('box').onclick = () => $('inp').focus();
+document.addEventListener('keydown', e => { if (document.activeElement !== $('inp') && e.key.length === 1 && !e.ctrlKey && !e.metaKey) $('inp').focus(); });
+$('again').onclick = reset;
+$('len').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; len = +b.dataset.l; [...$('len').children].forEach(x => x.classList.toggle('on', x === b)); reset(); };
+$('mode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; [...$('mode').children].forEach(x => x.classList.toggle('on', x === b)); reset(); };
+reset();
+</script>
+</body>
+</html>

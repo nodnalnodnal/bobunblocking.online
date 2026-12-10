@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>text tools - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+#in { min-height: 180px; font-family: var(--mono); font-size: .9rem; }
+.ops { display: flex; flex-wrap: wrap; gap: .35rem; margin: .7rem 0; }
+#count { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin-top: .4rem; }
+#count b { color: var(--fg); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>text tools</h1></div>
+  <p class="muted" style="margin-top:-.6rem">change case, count words, encode and decode, morse, binary, reverse, and more</p>
+
+<textarea id="in" placeholder="paste or type text here">hello from bob unblocking co.</textarea>
+<div id="count"></div>
+<div class="ops" id="ops"></div>
+<div class="row" style="justify-content:space-between;margin-bottom:.4rem"><b>result</b><span class="row"><button class="btn sm" id="use">use as input</button><button class="btn sm" id="copy">copy</button></span></div>
+<div class="out" id="out"></div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+const MORSE = { a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....', i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.', q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-', y: '-.--', z: '--..', 0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.', '.': '.-.-.-', ',': '--..--', '?': '..--..', '!': '-.-.--', "'": '.----.', '/': '-..-.', '@': '.--.-.' };
+const UNMORSE = Object.fromEntries(Object.entries(MORSE).map(([a, b]) => [b, a]));
+const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0)));
+const OPS = {
+  'UPPERCASE': s => s.toUpperCase(),
+  'lowercase': s => s.toLowerCase(),
+  'Title Case': s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()),
+  'Sentence case': s => s.toLowerCase().replace(/(^\s*\w|[.!?]\s+\w)/g, c => c.toUpperCase()),
+  'aLtErNaTiNg': s => [...s].map((c, i) => i % 2 ? c.toUpperCase() : c.toLowerCase()).join(''),
+  'reverse': s => [...s].reverse().join(''),
+  'reverse words': s => s.split(/(\s+)/).reverse().join(''),
+  'remove extra spaces': s => s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(),
+  'remove line breaks': s => s.replace(/\s*\n\s*/g, ' '),
+  'sort lines': s => s.split('\n').sort((a, b) => a.localeCompare(b)).join('\n'),
+  'remove duplicate lines': s => [...new Set(s.split('\n'))].join('\n'),
+  'to morse': s => s.toLowerCase().split('').map(c => c === ' ' ? '/' : MORSE[c] || '').filter(Boolean).join(' '),
+  'from morse': s => s.trim().split(/\s+/).map(c => c === '/' ? ' ' : UNMORSE[c] || '?').join(''),
+  'to binary': s => [...new TextEncoder().encode(s)].map(b => b.toString(2).padStart(8, '0')).join(' '),
+  'from binary': s => new TextDecoder().decode(Uint8Array.from(s.trim().split(/\s+/), b => parseInt(b, 2))),
+  'to base64': b64e, 'from base64': b64d,
+  'url encode': encodeURIComponent, 'url decode': s => decodeURIComponent(s),
+  'to hex': s => [...new TextEncoder().encode(s)].map(b => b.toString(16).padStart(2, '0')).join(' '),
+  'rot13': s => s.replace(/[a-z]/gi, c => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26)),
+  'leet': s => s.replace(/[aeiolst]/gi, c => ({ a: '4', e: '3', i: '1', o: '0', l: '1', s: '5', t: '7' })[c.toLowerCase()]),
+  'upside down': s => [...s.toLowerCase()].reverse().map(c => ({ a: 'ɐ', b: 'q', c: 'ɔ', d: 'p', e: 'ǝ', f: 'ɟ', g: 'ƃ', h: 'ɥ', i: 'ᴉ', j: 'ɾ', k: 'ʞ', l: 'l', m: 'ɯ', n: 'u', o: 'o', p: 'd', q: 'b', r: 'ɹ', s: 's', t: 'ʇ', u: 'n', v: 'ʌ', w: 'ʍ', x: 'x', y: 'ʎ', z: 'z', '.': '˙', ',': "'", '?': '¿', '!': '¡', "'": ',' })[c] || c).join(''),
+  'slugify': s => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-'),
+};
+$('ops').innerHTML = Object.keys(OPS).map(k => `<button class="btn sm" data-op="${k}">${k}</button>`).join('');
+function count() {
+  const s = $('in').value, w = (s.match(/\S+/g) || []).length;
+  $('count').innerHTML = `<span><b>${w}</b> words</span><span><b>${s.length}</b> characters</span><span><b>${s.replace(/\s/g, '').length}</b> no spaces</span><span><b>${(s.match(/[.!?]+(\s|$)/g) || []).length}</b> sentences</span><span><b>${s ? s.split(/\n\s*\n/).filter(p => p.trim()).length : 0}</b> paragraphs</span><span><b>${Math.max(w ? 1 : 0, Math.round(w / 230))}</b> min read</span>`;
+}
+$('ops').onclick = e => { const b = e.target.closest('[data-op]'); if (!b) return; try { $('out').textContent = OPS[b.dataset.op]($('in').value); } catch (x) { $('out').textContent = 'that input doesnt work for this one'; } };
+$('in').oninput = count;
+$('use').onclick = () => { $('in').value = $('out').textContent; count(); };
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent).then(() => BOB.toast('copied'));
+count();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qr code maker - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<script src="/assets/vendor/qrcode.js"></script>
+<style>
+.qr { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1rem; align-items: start; }
+@media (max-width: 700px) { .qr { grid-template-columns: minmax(0, 1fr); } }
+#c { width: 100%; max-width: 300px; aspect-ratio: 1; image-rendering: pixelated; background: #fff; border-radius: 10px; display: block; }
+.pane[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>qr code maker</h1></div>
+  <p class="muted" style="margin-top:-.6rem">turn any link or text into a qr code. wifi qr codes too</p>
+
+<div class="qr">
+  <div class="card">
+    <div class="tabs" id="tabs" style="margin-bottom:.8rem"><button data-p="t" class="on">link or text</button><button data-p="w">wifi</button></div>
+    <div class="pane" id="t"><textarea id="txt" rows="4">https://bobunblocking.online</textarea></div>
+    <div class="pane" id="w" hidden><div class="row"><input id="ssid" placeholder="wifi name" class="grow"><input id="wpass" placeholder="password" class="grow"><select id="wsec"><option value="WPA">wpa/wpa2</option><option value="WEP">wep</option><option value="nopass">no password</option></select></div><p class="small muted" style="margin:.5rem 0 0">people scan it and join without typing the password.</p></div>
+    <div class="row" style="margin-top:.8rem"><span class="small muted">colors</span><input type="color" id="fg" value="#000000"><input type="color" id="bg" value="#ffffff"><span class="small muted" id="info"></span></div>
+  </div>
+  <div><canvas id="c"></canvas><div class="row" style="margin-top:.6rem"><button class="btn go" id="dl">download png</button><button class="btn" id="cp">copy image</button></div></div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id), cv = $('c'), cx = cv.getContext('2d');
+let mode = 't';
+const wesc = s => s.replace(/([\\;,":])/g, '\\$1');
+function data() { return mode === 't' ? $('txt').value : `WIFI:T:${$('wsec').value};S:${wesc($('ssid').value)};${$('wsec').value === 'nopass' ? '' : 'P:' + wesc($('wpass').value) + ';'};`; }
+function draw() {
+  const d = data(); if (!d) { cx.clearRect(0, 0, cv.width, cv.height); return; }
+  let q; try { q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(d))); q.make(); } catch (e) { $('info').textContent = 'too long'; return; }
+  const n = q.getModuleCount(), m = 4, sc = Math.max(4, Math.floor(600 / (n + m * 2)));
+  cv.width = cv.height = (n + m * 2) * sc; cx.fillStyle = $('bg').value; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = $('fg').value;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) cx.fillRect((c + m) * sc, (r + m) * sc, sc, sc);
+  $('info').textContent = `${d.length} characters`;
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; mode = b.dataset.p; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== mode); draw(); };
+document.querySelector('.qr').oninput = draw;
+$('wsec').onchange = draw;
+$('dl').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'qr.png'; a.click(); };
+$('cp').onclick = () => cv.toBlob(b => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(() => BOB.toast('copied'), () => BOB.toast('cant copy here, use download')));
+draw();
+</script>
+</body>
+</html>

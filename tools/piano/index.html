@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>piano - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.keys { position: relative; height: 220px; display: flex; user-select: none; touch-action: none; margin-top: 1rem; }
+.w { flex: 1; background: #f4f4f4; border: 1px solid #999; border-radius: 0 0 6px 6px; position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; color: #666; font: .75rem var(--mono); cursor: pointer; }
+.w.on { background: var(--accent); }
+.b { position: absolute; width: 4.2%; height: 60%; background: #222; border-radius: 0 0 5px 5px; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; color: #aaa; font: .7rem var(--mono); cursor: pointer; }
+.b.on { background: var(--accent2); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>piano</h1></div>
+  <p class="muted" style="margin-top:-.6rem">play with your keyboard or mouse. 4 sounds and a metronome</p>
+
+<div class="row" style="justify-content:space-between"><div class="tabs" id="snd"><button data-s="piano" class="on">piano</button><button data-s="organ">organ</button><button data-s="synth">synth</button><button data-s="8bit">8-bit</button></div>
+<div class="row"><span class="small muted">octave</span><button class="btn sm" id="oDown">-</button><b class="mono" id="oct">4</b><button class="btn sm" id="oUp">+</button></div></div>
+<div class="keys" id="keys"></div>
+<div class="card" style="margin-top:1rem"><div class="row"><b>metronome</b><input type="range" id="bpm" min="40" max="220" value="100"><span class="mono" id="bpmV">100 bpm</span><button class="btn sm" id="met">start</button></div></div>
+<p class="small muted" style="margin-top:.8rem">white keys: <span class="kbd">a</span> to <span class="kbd">k</span> and on. black keys: <span class="kbd">w</span> <span class="kbd">e</span> <span class="kbd">t</span> <span class="kbd">y</span> <span class="kbd">u</span> and on. <span class="kbd">z</span> <span class="kbd">x</span> change octave.</p>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id);
+// two octaves: semitone offsets from C, with the computer key for each
+const NOTES = [[0,'a'],[1,'w'],[2,'s'],[3,'e'],[4,'d'],[5,'f'],[6,'t'],[7,'g'],[8,'y'],[9,'h'],[10,'u'],[11,'j'],[12,'k'],[13,'o'],[14,'l'],[15,'p'],[16,';'],[17,"'"]];
+const BLACK = [1, 3, 6, 8, 10, 13, 15];
+let ac, oct = 4, snd = 'piano', held = {};
+const whites = NOTES.filter(n => !BLACK.includes(n[0]));
+$('keys').innerHTML = whites.map(([s, k]) => `<div class="w" data-s="${s}">${k}</div>`).join('') + NOTES.filter(n => BLACK.includes(n[0])).map(([s, k]) => { const wi = whites.findIndex(w => w[0] === s - 1); return `<div class="b" data-s="${s}" style="left:calc(${(wi + 1) / whites.length * 100}% - 2.1%)">${k}</div>`; }).join('');
+const freq = s => 440 * Math.pow(2, (s + (oct - 4) * 12 - 9) / 12);
+function play(s) {
+  ac = ac || new AudioContext(); const t = ac.currentTime, f = freq(s), g = ac.createGain(); g.connect(ac.destination);
+  const types = { piano: 'triangle', organ: 'sine', synth: 'sawtooth', '8bit': 'square' };
+  const oscs = [ac.createOscillator()]; if (snd === 'organ') { oscs.push(ac.createOscillator(), ac.createOscillator()); }
+  oscs.forEach((o, i) => { o.type = types[snd]; o.frequency.value = f * (i === 1 ? 2 : i === 2 ? 3 : 1); const og = ac.createGain(); og.gain.value = i ? .3 : 1; o.connect(og);
+    if (snd === 'synth') { const lp = ac.createBiquadFilter(); lp.frequency.value = 2400; og.connect(lp); lp.connect(g); } else og.connect(g); o.start(t); });
+  const peak = snd === '8bit' ? .08 : snd === 'synth' ? .12 : .3;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + .01);
+  if (snd === 'piano') g.gain.exponentialRampToValueAtTime(.001, t + 2.2);
+  return { stop() { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.exponentialRampToValueAtTime(.001, n + (snd === 'piano' ? .5 : .15)); oscs.forEach(o => o.stop(n + .6)); } };
+}
+const el = s => document.querySelector(`[data-s="${s}"]`);
+function down(s) { if (held[s]) return; held[s] = play(s); el(s).classList.add('on'); }
+function up(s) { if (!held[s]) return; held[s].stop(); delete held[s]; el(s).classList.remove('on'); }
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || /^(input|select|textarea)$/i.test(e.target.tagName)) return;
+  if (e.key === 'z') return setOct(oct - 1); if (e.key === 'x') return setOct(oct + 1);
+  const n = NOTES.find(n => n[1] === e.key.toLowerCase()); if (n) { e.preventDefault(); down(n[0]); }
+});
+addEventListener('keyup', e => { const n = NOTES.find(n => n[1] === e.key.toLowerCase()); if (n) up(n[0]); });
+$('keys').onpointerdown = e => { const k = e.target.closest('[data-s]'); if (!k) return; const s = +k.dataset.s; down(s); const u = () => { up(s); removeEventListener('pointerup', u); }; addEventListener('pointerup', u); };
+function setOct(o) { oct = Math.max(1, Math.min(7, o)); $('oct').textContent = oct; }
+$('oDown').onclick = () => setOct(oct - 1); $('oUp').onclick = () => setOct(oct + 1);
+$('snd').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; snd = b.dataset.s; [...$('snd').children].forEach(x => x.classList.toggle('on', x === b)); };
+let met = null, beat = 0;
+$('bpm').oninput = () => { $('bpmV').textContent = $('bpm').value + ' bpm'; if (met) { clearInterval(met); met = null; $('met').click(); } };
+$('met').onclick = () => {
+  if (met) { clearInterval(met); met = null; $('met').textContent = 'start'; return; }
+  ac = ac || new AudioContext(); beat = 0; $('met').textContent = 'stop';
+  const tick = () => { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = beat++ % 4 ? 1000 : 1600; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); o.start(t); o.stop(t + .06); };
+  tick(); met = setInterval(tick, 60000 / +$('bpm').value);
+};
+</script>
+</body>
+</html>

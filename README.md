@@ -3,6 +3,7 @@
 bob unblocking co. static site on github pages, plus one tiny api on the home server for filter reports.
 
 - `/games/` 86 games. "save offline" puts a whole game in the browser so it loads with no internet or after the domain gets blocked
+- `/tools/` 15 tools: calculator, graphing calculator, grade calculator, citation maker (mla/apa), flashcards, notes, unit converter, text tools, typing test, timer/pomodoro, noise machine, piano, draw, random (coin/dice/wheel/teams/passwords), qr codes
 - `/check/` tests if a site loads on your network, plus crowd reports per school filter
 - `/bookmarklets/` 20 drag-to-bookmarks-bar tools
 - `/settings/` themes, play time stats, tab cloak, panic key, about:blank mode, save export/import, offline storage

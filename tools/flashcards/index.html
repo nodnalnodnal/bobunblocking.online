@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flashcards - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.pane[hidden] { display: none; }
+.decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .6rem; }
+.deck { cursor: pointer; }
+.deck:hover { border-color: var(--accent); }
+.fc { perspective: 1000px; max-width: 620px; margin: 0 auto; height: 300px; cursor: pointer; }
+.fc .in { position: relative; width: 100%; height: 100%; transition: transform .45s; transform-style: preserve-3d; }
+.fc.flip .in { transform: rotateY(180deg); }
+.fc .side { position: absolute; inset: 0; backface-visibility: hidden; display: grid; place-items: center; padding: 1.5rem; text-align: center; font-size: 1.5rem; border-radius: 14px; background: var(--card); border: 1px solid var(--border); overflow: auto; }
+.fc .back { transform: rotateY(180deg); color: var(--accent); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; max-width: 620px; margin: 1rem auto 0; }
+@media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
+.choices button { font: inherit; text-align: left; padding: .8rem 1rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
+.choices button:hover { border-color: var(--accent); }
+.choices .right { border-color: var(--accent); background: #3ddc9722; }
+.choices .wrong { border-color: var(--bad); background: #ff6b6b22; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>flashcards</h1></div>
+  <p class="muted" style="margin-top:-.6rem">make decks, flip through them, or quiz yourself with multiple choice</p>
+
+<div class="pane" id="home">
+  <div class="row" style="margin-bottom:1rem"><button class="btn go" id="newDeck">new deck</button></div>
+  <div class="decks" id="decks"></div>
+</div>
+<div class="pane" id="edit" hidden>
+  <div class="row" style="margin-bottom:.6rem"><input id="dName" class="grow" placeholder="deck name"><button class="btn" id="eDone">save</button><button class="btn" id="eDel">delete deck</button></div>
+  <p class="small muted">one card per line. put a tab, a dash, or a colon between the term and the definition. pasting from quizlet export works too.</p>
+  <textarea id="dCards" rows="14" placeholder="mitochondria - powerhouse of the cell&#10;photosynthesis: plants turning light into food"></textarea>
+</div>
+<div class="pane" id="study" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:1rem"><button class="btn sm" id="sBack">back to decks</button><b id="sName"></b><div class="tabs" id="sMode"><button data-m="flip" class="on">flip</button><button data-m="quiz">quiz</button></div></div>
+  <div id="flipPane">
+    <div class="fc" id="card"><div class="in"><div class="side" id="front"></div><div class="side back" id="back"></div></div></div>
+    <div class="row" style="justify-content:center;margin-top:1rem"><button class="btn" id="prev">prev</button><span class="mono" id="pos"></span><button class="btn" id="next">next</button><button class="btn" id="shuffle">shuffle</button><button class="btn" id="swapSides">swap sides</button></div>
+    <p class="small muted" style="text-align:center;margin-top:.6rem">click or <span class="kbd">space</span> to flip, <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> to move</p>
+  </div>
+  <div id="quizPane" hidden>
+    <div class="fc"><div class="in"><div class="side" id="qTerm"></div></div></div>
+    <div class="choices" id="choices"></div>
+    <p style="text-align:center;margin-top:1rem" class="mono" id="qScore"></p>
+  </div>
+</div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id), esc = BOB.esc;
+let decks = BOB.store.get('bobDecks', [{ id: 1, name: 'example: spanish basics', cards: [['hola', 'hello'], ['gracias', 'thank you'], ['por favor', 'please'], ['adiós', 'goodbye'], ['perro', 'dog'], ['gato', 'cat']] }]);
+let deck = null, order = [], i = 0, swapped = false, score = [0, 0];
+const save = () => BOB.store.set('bobDecks', decks);
+const show = p => ['home', 'edit', 'study'].forEach(x => $(x).hidden = x !== p);
+function home() { show('home'); $('decks').innerHTML = decks.map(d => `<div class="card deck" data-id="${d.id}"><b>${esc(d.name || 'untitled')}</b><p class="small muted" style="margin:.2rem 0 .6rem">${d.cards.length} cards</p><div class="row"><button class="btn sm go" data-study="${d.id}">study</button><button class="btn sm" data-edit="${d.id}">edit</button></div></div>`).join('') || '<p class="muted">no decks yet</p>'; }
+function parse(t) { return t.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s*(?:\t|\s-\s|\s–\s|:\s|\s=\s)\s*(.*)$/); return m ? [m[1], m[2]] : [l, '']; }); }
+function edit(d) { deck = d; show('edit'); $('dName').value = d.name; $('dCards').value = d.cards.map(c => c.join(' - ')).join('\n'); }
+$('newDeck').onclick = () => { const d = { id: Date.now(), name: '', cards: [] }; decks.push(d); edit(d); $('dName').focus(); };
+$('eDone').onclick = () => { deck.name = $('dName').value.trim() || 'untitled'; deck.cards = parse($('dCards').value); save(); home(); };
+$('eDel').onclick = () => { if (!confirm('delete this deck?')) return; decks = decks.filter(d => d !== deck); save(); home(); };
+$('decks').onclick = e => { const s = e.target.closest('[data-study]'), ed = e.target.closest('[data-edit]'); if (ed) edit(decks.find(d => d.id === +ed.dataset.edit)); if (s) study(decks.find(d => d.id === +s.dataset.study)); };
+function study(d) { if (!d.cards.length) return BOB.toast('add some cards first'); deck = d; order = d.cards.map((_, k) => k); i = 0; score = [0, 0]; show('study'); $('sName').textContent = d.name; mode('flip'); }
+function card() { const c = deck.cards[order[i]]; $('card').classList.remove('flip'); setTimeout(() => { $('front').textContent = swapped ? c[1] : c[0]; $('back').textContent = swapped ? c[0] : c[1]; }, 120); $('pos').textContent = `${i + 1} / ${order.length}`; }
+$('card').onclick = () => $('card').classList.toggle('flip');
+$('next').onclick = () => { i = (i + 1) % order.length; card(); };
+$('prev').onclick = () => { i = (i - 1 + order.length) % order.length; card(); };
+$('shuffle').onclick = () => { for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } i = 0; card(); };
+$('swapSides').onclick = () => { swapped = !swapped; card(); };
+$('sBack').onclick = home;
+function quiz() {
+  const c = deck.cards[Math.floor(Math.random() * deck.cards.length)], others = deck.cards.filter(x => x !== c && x[1]).sort(() => Math.random() - .5).slice(0, 3);
+  const opts = [c, ...others].sort(() => Math.random() - .5);
+  $('qTerm').textContent = c[0];
+  $('choices').innerHTML = opts.map(o => `<button data-ok="${o === c ? 1 : 0}">${esc(o[1])}</button>`).join('');
+  $('qScore').textContent = `${score[0]} / ${score[1]}`;
+}
+$('choices').onclick = e => {
+  const b = e.target.closest('button'); if (!b || $('choices').dataset.lock) return; $('choices').dataset.lock = 1;
+  score[1]++; if (b.dataset.ok === '1') { score[0]++; b.classList.add('right'); } else { b.classList.add('wrong'); $('choices').querySelector('[data-ok="1"]').classList.add('right'); }
+  $('qScore').textContent = `${score[0]} / ${score[1]}`;
+  setTimeout(() => { delete $('choices').dataset.lock; quiz(); }, b.dataset.ok === '1' ? 600 : 1500);
+};
+function mode(m) { [...$('sMode').children].forEach(x => x.classList.toggle('on', x.dataset.m === m)); $('flipPane').hidden = m !== 'flip'; $('quizPane').hidden = m !== 'quiz'; if (m === 'flip') card(); else if (deck.cards.length < 2) { BOB.toast('quiz needs at least 2 cards'); mode('flip'); } else quiz(); }
+$('sMode').onclick = e => { const b = e.target.closest('[data-m]'); if (b) mode(b.dataset.m); };
+addEventListener('keydown', e => { if ($('study').hidden || $('flipPane').hidden || /^(input|textarea)$/i.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); $('card').click(); } if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
+save(); home();
+</script>
+</body>
+</html>

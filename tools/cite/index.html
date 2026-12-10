@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>citation maker - bob unblocking co.</title>
+<meta name="theme-color" content="#111514">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/bob.png">
+<link rel="stylesheet" href="/assets/bob.css">
+<style>
+.f { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
+.f label { font-size: .8rem; color: var(--muted); display: flex; flex-direction: column; gap: .2rem; }
+.f input, .f textarea { width: 100%; padding: .45rem .6rem; }
+#out { font-family: Georgia, 'Times New Roman', serif; font-size: 1rem; padding-left: 2.2em; text-indent: -2.2em; white-space: normal; word-break: normal; }
+#list li { font-family: Georgia, serif; padding: .4rem 0 .4rem 2.2em; text-indent: -2.2em; border-bottom: 1px solid var(--border); display: flex; gap: .6rem; justify-content: space-between; }
+#list { list-style: none; margin: 0; padding: 0; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="tool-head"><a class="back" href="/tools/">&larr; tools</a><h1>citation maker</h1></div>
+  <p class="muted" style="margin-top:-.6rem">mla 9 and apa 7 citations for websites, books, articles and videos. keeps your works cited list</p>
+
+<div class="row" style="justify-content:space-between;margin-bottom:1rem"><div class="tabs" id="style"><button data-s="mla" class="on">mla 9</button><button data-s="apa">apa 7</button></div><div class="tabs" id="type"><button data-t="web" class="on">website</button><button data-t="book">book</button><button data-t="article">journal article</button><button data-t="video">video</button></div></div>
+<div class="card">
+  <div class="f" id="fields">
+    <label>authors (one per line, first last)<textarea id="authors" rows="2" placeholder="jane smith"></textarea></label>
+    <label>title<input id="title" placeholder="how the water cycle works"></label>
+    <label data-for="web article video">site, journal, or channel<input id="container"></label>
+    <label data-for="web book">publisher<input id="publisher"></label>
+    <label>date published<input type="date" id="date"></label>
+    <label data-for="web video">url<input id="url" placeholder="https://"></label>
+    <label data-for="web">date you accessed it<input type="date" id="accessed"></label>
+    <label data-for="article">volume<input id="vol"></label>
+    <label data-for="article">issue<input id="issue"></label>
+    <label data-for="article book">pages<input id="pages" placeholder="12-30"></label>
+    <label data-for="article">doi<input id="doi" placeholder="10.1000/xyz123"></label>
+    <label data-for="book">edition<input id="edition" placeholder="2nd"></label>
+  </div>
+  <div class="row" style="justify-content:space-between;margin:.9rem 0 .4rem"><b>citation</b><span class="row"><button class="btn sm" id="copy">copy</button><button class="btn sm go" id="add">add to works cited</button></span></div>
+  <div class="out" id="out"></div>
+</div>
+<div class="card" style="margin-top:1rem"><div class="section-head"><h2 id="listTitle">works cited</h2><span class="row"><button class="btn sm" id="copyAll">copy all</button><button class="btn sm" id="clearAll">clear</button></span></div><ul id="list"></ul></div>
+</main>
+<script src="/assets/bob.js"></script>
+<script>
+BOB.header('tools');
+const $ = id => document.getElementById(id), esc = BOB.esc;
+let style = 'mla', type = 'web', list = BOB.store.get('bobCites', []);
+const F = ['authors', 'title', 'container', 'publisher', 'date', 'url', 'accessed', 'vol', 'issue', 'pages', 'doi', 'edition'];
+const v = id => $(id).value.trim();
+// title case, but small words stay lowercase unless they start the title or follow a colon
+const SMALL = new Set('a an the and but or for nor of on in at to by up as so yet with from into via vs'.split(' '));
+const cap = s => s.split(/(\s+)/).map((w, i, arr) => { if (/^\s+$/.test(w) || !w) return w; const prev = arr.slice(0, i).join('').trim(); const lw = w.toLowerCase(); if (prev && !/:$/.test(prev) && SMALL.has(lw)) return lw; return w.replace(/(^|-)([a-z])/g, (m, a, b) => a + b.toUpperCase()); }).join('');
+const sent = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const MON = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
+const MONF = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const parseD = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
+const end = s => /[.?!]$/.test(s) ? s : s + '.';
+function names() { return v('authors').split('\n').map(s => s.trim()).filter(Boolean).map(s => { const p = s.split(/\s+/); const last = p.pop(); return { first: p.map(cap).join(' '), last: cap(last) }; }); }
+function mla() {
+  const a = names(), d = parseD(v('date')), acc = parseD(v('accessed'));
+  let au = '';
+  if (a.length === 1) au = `${a[0].last}${a[0].first ? ', ' + a[0].first : ''}. `;
+  else if (a.length === 2) au = `${a[0].last}, ${a[0].first}, and ${a[1].first} ${a[1].last}. `;
+  else if (a.length > 2) au = `${a[0].last}, ${a[0].first}, et al. `;
+  const ds = d ? `${d.d ? d.d + ' ' : ''}${MON[d.m - 1]} ${d.y}` : '';
+  const t = cap(v('title')), c = cap(v('container')), pub = v('publisher');
+  const parts = [];
+  if (type === 'book') {
+    let s = au + `<i>${esc(end(t))}</i> `; if (v('edition')) s += `${esc(v('edition'))} ed., `;
+    s += [pub && esc(pub), d && d.y].filter(Boolean).join(', ') + '.'; if (v('pages')) s += ` pp. ${esc(v('pages'))}.`; return s;
+  }
+  if (type === 'article') {
+    let s = au + `"${esc(end(t))}" <i>${esc(c)}</i>`;
+    if (v('vol')) s += `, vol. ${esc(v('vol'))}`; if (v('issue')) s += `, no. ${esc(v('issue'))}`; if (ds) s += `, ${ds}`; if (v('pages')) s += `, pp. ${esc(v('pages'))}`;
+    s += v('doi') ? `, https://doi.org/${esc(v('doi').replace(/^https?:\/\/doi.org\//, ''))}.` : '.'; return s;
+  }
+  // web and video
+  let s = au + `"${esc(end(t))}" ` + (c ? `<i>${esc(c)}</i>, ` : '');
+  if (type === 'web' && pub && pub.toLowerCase() !== c.toLowerCase()) s += `${esc(pub)}, `;
+  if (ds) s += `${ds}, `;
+  s += v('url') ? esc(v('url').replace(/^https?:\/\//, '')) + '.' : '';
+  s = s.replace(/, $/, '.');
+  if (type === 'web' && acc) s += ` Accessed ${acc.d} ${MON[acc.m - 1]} ${acc.y}.`;
+  return s;
+}
+function apa() {
+  const a = names(), d = parseD(v('date'));
+  const ini = f => f.split(/\s+/).filter(Boolean).map(x => x[0].toUpperCase() + '.').join(' ');
+  const one = n => `${n.last}${n.first ? ', ' + ini(n.first) : ''}`;
+  let au = a.length === 1 ? one(a[0]) : a.length === 2 ? `${one(a[0])}, & ${one(a[1])}` : a.length > 2 ? a.slice(0, -1).map(one).join(', ') + ', & ' + one(a[a.length - 1]) : '';
+  const yr = d ? (type === 'book' || type === 'article' ? `(${d.y}).` : `(${d.y}${d.m ? ', ' + MONF[d.m - 1] : ''}${d.d ? ' ' + d.d : ''}).`) : '(n.d.).';
+  const t = sent(v('title')), c = cap(v('container'));
+  const doi = v('doi') ? ' https://doi.org/' + esc(v('doi').replace(/^https?:\/\/doi.org\//, '')) : '';
+  const titlePart = type === 'article' ? esc(end(t)) : type === 'video' ? `<i>${esc(t)}</i> [Video].` : `<i>${esc(t)}</i>${type === 'book' && v('edition') ? ` (${esc(v('edition'))} ed.)` : ''}.`;
+  const rest = type === 'book' ? (v('publisher') ? esc(v('publisher')) + '.' : '')
+    : type === 'article' ? `<i>${esc(c)}${v('vol') ? ', ' + esc(v('vol')) : ''}</i>${v('issue') ? `(${esc(v('issue'))})` : ''}${v('pages') ? ', ' + esc(v('pages')) : ''}.${doi}`
+    : `${c ? esc(c) + '. ' : ''}${esc(v('url'))}`;
+  // apa moves the title to the front when there's no author
+  const s = au ? `${end(au)} ${yr} ${titlePart} ${rest}` : `${titlePart} ${yr} ${rest}`;
+  return s.trim();
+}
+function render() {
+  document.querySelectorAll('[data-for]').forEach(l => l.hidden = !l.dataset.for.split(' ').includes(type));
+  $('out').innerHTML = (v('title') ? (style === 'mla' ? mla() : apa()) : '<span class="muted">fill in a title to start</span>');
+  $('listTitle').textContent = style === 'mla' ? 'works cited' : 'references';
+  const sorted = [...list].sort((a, b) => a.text.localeCompare(b.text));
+  $('list').innerHTML = sorted.map(c => `<li><span>${c.html}</span><button class="btn sm" data-del="${c.id}">x</button></li>`).join('') || '<li class="muted" style="font-family:var(--font)">nothing yet</li>';
+}
+async function copyHtml(html) {
+  const text = html.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(n));
+  try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); }
+  catch (e) { await navigator.clipboard.writeText(text); }
+  BOB.toast('copied with italics');
+}
+$('fields').oninput = render;
+$('style').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; style = b.dataset.s; [...$('style').children].forEach(x => x.classList.toggle('on', x === b)); render(); };
+$('type').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; type = b.dataset.t; [...$('type').children].forEach(x => x.classList.toggle('on', x === b)); render(); };
+$('copy').onclick = () => copyHtml($('out').innerHTML);
+$('add').onclick = () => { if (!v('title')) return; const html = $('out').innerHTML; list.push({ id: Date.now(), html, text: html.replace(/<[^>]+>/g, '') }); BOB.store.set('bobCites', list); F.forEach(id => $(id).value = ''); render(); BOB.toast('added'); };
+$('list').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; list = list.filter(c => c.id !== +b.dataset.del); BOB.store.set('bobCites', list); render(); };
+$('copyAll').onclick = () => copyHtml([...list].sort((a, b) => a.text.localeCompare(b.text)).map(c => `<p style="padding-left:.5in;text-indent:-.5in">${c.html}</p>`).join(''));
+$('clearAll').onclick = () => { if (confirm('clear the whole list?')) { list = []; BOB.store.set('bobCites', list); render(); } };
+$('accessed').value = new Date().toISOString().slice(0, 10);
+render();
+</script>
+</body>
+</html>
