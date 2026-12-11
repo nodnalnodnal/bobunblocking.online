@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>advanced filter checker - bob unblocking co.</title>
+<meta name="description" content="scan every endpoint of every big social media site and see exactly what your network blocks">
+<meta name="theme-color" content="#111514">
+<link rel="icon" href="https://bobunblocking.online/assets/bob.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://bobunblocking.online/"><img src="https://bobunblocking.online/assets/bob.png" alt="">bob unblocking co.</a>
+    <nav><a href="https://bobunblocking.online/check/">simple checker</a><a class="on" href="./">adv checker</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>advanced filter checker</h1>
+      <p class="muted">scans every domain a site needs to work, not just its homepage. the page, the api, images, video, chat, login, all of it. then tells you if each site is <span class="c-ok">open</span>, <span class="c-warn">partly blocked</span> or <span class="c-bad">blocked</span> on the network you're on right now.</p>
+    </div>
+    <div class="card netcard" id="netcard">
+      <div class="netrow"><span>connection</span><b id="nConn" class="muted">checking...</b></div>
+      <div class="netrow"><span>encrypted dns</span><b id="nDoh" class="muted">checking...</b></div>
+      <div class="netrow"><span>network</span><b id="nIp"><button class="link" id="ipBtn">show my ip / isp</button></b></div>
+      <div class="netrow"><span>endpoints</span><b id="nCount"></b></div>
+    </div>
+  </div>
+
+  <section class="card controls">
+    <div class="row">
+      <button class="btn go big" id="scanAll">test all</button>
+      <button class="btn" id="scanSocial">social media deep scan</button>
+      <button class="btn" id="scanFailed" disabled>retest failed</button>
+      <button class="btn bad" id="stop" hidden>stop</button>
+      <span class="grow"></span>
+      <button class="btn sm" id="settingsBtn" aria-expanded="false">settings</button>
+    </div>
+    <div class="chips" id="cats"></div>
+
+    <div class="settings" id="settings" hidden>
+      <label>timeout <select id="sTimeout"><option value="3000">3s</option><option value="5000">5s</option><option value="7000">7s</option><option value="10000">10s</option><option value="15000">15s</option></select></label>
+      <label>at once <select id="sConc"><option>4</option><option>8</option><option>12</option><option>16</option><option>24</option></select></label>
+      <label>retries <select id="sRetry"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+      <label><input type="checkbox" id="sImg"> block-page detection</label>
+      <label><input type="checkbox" id="sMon"> re-scan every <select id="sMonMin"><option>2</option><option>5</option><option>10</option><option>30</option></select> min and tell me what changed</label>
+    </div>
+
+    <div class="progress" id="prog" hidden><div class="bar"><i id="progBar"></i></div><span class="small muted" id="progTxt"></span></div>
+    <div class="banner" id="banner" hidden></div>
+  </section>
+
+  <section class="section" id="summary" hidden>
+    <div class="sumgrid">
+      <div class="card score">
+        <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="val" id="ringVal"/></svg>
+        <div class="scoretxt"><b id="scoreNum">0</b><span class="small muted">freedom score</span></div>
+      </div>
+      <div class="card stats">
+        <div class="stat"><b class="c-ok" id="stOpen">0</b><span>sites open</span></div>
+        <div class="stat"><b class="c-warn" id="stPart">0</b><span>partly blocked</span></div>
+        <div class="stat"><b class="c-bad" id="stBlk">0</b><span>blocked</span></div>
+        <div class="stat"><b id="stEp">0/0</b><span>endpoints reachable</span></div>
+        <div class="stat"><b class="c-warn" id="stInt">0</b><span>block pages caught</span></div>
+        <div class="stat"><b id="stMs">-</b><span>avg response</span></div>
+      </div>
+      <div class="card catbars" id="catbars"></div>
+    </div>
+    <div class="card verdict small" id="verdictTxt"></div>
+  </section>
+
+  <section class="section">
+    <div class="toolbar">
+      <input type="search" id="q" class="grow" placeholder="search sites or domains  ( / )" autocomplete="off">
+      <select id="fStatus"><option value="all">everything</option><option value="blocked">blocked</option><option value="partial">partly blocked</option><option value="notopen">blocked + partly</option><option value="open">open</option><option value="untested">not tested</option></select>
+      <select id="fSort"><option value="list">list order</option><option value="worst">worst first</option><option value="best">best first</option><option value="name">a-z</option><option value="fast">fastest</option></select>
+      <button class="btn sm" id="expandAll">expand all</button>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section class="section grid2">
+    <div class="card">
+      <h2>test your own sites</h2>
+      <p class="muted small">paste domains or links, one per line or separated by spaces. they get saved in this browser and scanned with everything else.</p>
+      <textarea id="custom" rows="5" placeholder="example.com&#10;https://some.site/page"></textarea>
+      <div class="row" style="margin-top:.5rem"><button class="btn go" id="customScan">save + test these</button><button class="btn sm" id="customClear">clear</button></div>
+    </div>
+    <div class="card">
+      <h2>save + share</h2>
+      <p class="muted small">download your results, copy a summary to paste somewhere, or make a link that shows anyone exactly what you got.</p>
+      <div class="row">
+        <button class="btn" id="exShare">copy share link</button>
+        <button class="btn" id="exText">copy summary</button>
+        <button class="btn" id="exCsv">download csv</button>
+        <button class="btn" id="exJson">download json</button>
+      </div>
+      <h2 style="margin-top:1.2rem">tell everyone else</h2>
+      <p class="muted small">send your results to the <a href="https://bobunblocking.online/check/">filter checker</a> reports so other people on your filter know what works. only sites with a clear answer get sent.</p>
+      <div class="row"><select id="filter" class="grow"></select><button class="btn" id="sendReports">send reports</button></div>
+      <p class="small" id="repMsg"></p>
+    </div>
+  </section>
+
+  <section class="section card">
+    <div class="section-head"><h2>scan history</h2><span class="small muted">kept in this browser only</span></div>
+    <p class="muted small">mark a scan you ran at home (no filter) as your <b>baseline</b>. anything that failed at home too gets ignored at school, so a site being down never counts as blocked.</p>
+    <div id="history"><p class="muted small">no scans yet</p></div>
+    <div id="diff" hidden></div>
+  </section>
+
+  <section class="section muted small how">
+    <h2>how it works</h2>
+    <p><b>reachability.</b> for every endpoint your browser makes a tiny request straight from your network. any answer from the real server, even an error page, means the network let it through. if the request dies it was blocked (dns block, connection reset, bad certificate from a filter) and if it hangs until the timeout the filter is dropping it.</p>
+    <p><b>block-page detection.</b> some filters dont kill the request, they answer it themselves with a "this site is blocked" page. for endpoints we know serve a real icon, the checker also loads that icon as an image. if the request goes through but the icon isnt an image anymore, something swapped it, so it gets flagged as a block page.</p>
+    <p><b>partly blocked</b> means the main site loads but something it needs doesnt, like youtube loading with no videos or discord loading with no chat. expand a site to see exactly which part is cut off.</p>
+    <p><b>limits.</b> filters that live inside a chrome extension (goguardian, securly, lightspeed on managed chromebooks) often block a page only when you open it in a tab, so a site can show open here and still be blocked when you visit. ad blockers in your browser can also make tracker-looking domains show blocked. nothing about your results leaves your browser unless you send reports or share a link.</p>
+  </section>
+</main>
+<footer>bob unblocking co. · <a href="https://github.com/nodnalnodnal/advchecker">source</a></footer>
+<div class="toast" id="toast" hidden></div>
+<script src="sites.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
